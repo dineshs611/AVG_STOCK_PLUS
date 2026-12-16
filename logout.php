@@ -1,0 +1,1 @@
+<?php require_once __DIR__ . '/config.php'; if (!empty($_SESSION['uid'])) { audit_log('Authentication', 'LOGOUT', 'User', (int)$_SESSION['uid'], null, null, 'User logged out.'); } $_SESSION=[]; session_destroy(); header('Location:login.php'); exit; ?>

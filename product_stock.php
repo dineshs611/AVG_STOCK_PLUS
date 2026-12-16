@@ -1,0 +1,32 @@
+<?php
+require_once __DIR__.'/inventory_common.php';
+if (inventory_is_warehouse_user()) { /* Warehouse Stock user: Central Godown only. */ }
+$msg='';$err='';inventory_verify_post();
+function stock_selected_location(): int {
+ if (inventory_is_admin()) return isset($_REQUEST['branch_id']) ? (int)$_REQUEST['branch_id'] : 0;
+ if (inventory_is_warehouse_user()) return 0; 
+ return (int)($_SESSION['branch_id']??0);
+}
+if($_SERVER['REQUEST_METHOD']==='POST'){
+ try{
+  $branch=stock_selected_location(); if(!inventory_is_admin() && $branch<1) throw new RuntimeException('Your account has no assigned branch.');
+  if($branch<0) throw new RuntimeException('Invalid stock location.');
+  $product=(int)($_POST['product_id']??0);$qty=(float)($_POST['quantity']??0);$cost=(float)($_POST['unit_cost']??0);$type=$_POST['action']??'stock_in';$note=trim($_POST['note']??'');
+  if($product<1||$qty<=0)throw new RuntimeException('Select a product and enter quantity greater than zero.');
+  $s=$pdo->prepare('SELECT id,cost_price,product_name,track_stock FROM inventory_products WHERE id=? AND active=1');$s->execute([$product]);$p=$s->fetch();if(!$p)throw new RuntimeException('Product not found or inactive.');if(!(int)$p['track_stock'])throw new RuntimeException('Courier/service products do not use physical stock.');
+  $pdo->beginTransaction();$current=inventory_stock_for_branch($pdo,$branch,$product,true);
+  if($type==='adjust_down'){$delta=-$qty;if($current<$qty)throw new RuntimeException('Cannot reduce stock below zero. Current stock: '.number_format($current,3));$movement='ADJUSTMENT';}
+  else{$delta=$qty;$movement='STOCK_IN';if($cost<=0)$cost=(float)$p['cost_price'];}
+  inventory_change_stock($pdo,$branch,$product,$delta,$movement,$cost,null,null,$note?:($movement==='STOCK_IN'?'Stock received':'Stock adjustment'));$pdo->commit();$msg='Stock updated successfully.'.($branch===0?' (Central Godown)':'');
+ }catch(Throwable $e){if($pdo->inTransaction())$pdo->rollBack();$err=$e instanceof PDOException?'Database error while updating stock.':$e->getMessage();}
+}
+$branches=inventory_branches($pdo);$branch=stock_selected_location();$products=$pdo->query('SELECT id,sku,product_name,unit,cost_price,track_stock FROM inventory_products WHERE active=1 ORDER BY product_name')->fetchAll();
+$s=$pdo->prepare('SELECT p.id,p.sku,p.product_name,p.category,p.unit,p.cost_price,p.selling_price,COALESCE(st.quantity,0) quantity FROM inventory_products p LEFT JOIN inventory_stock st ON st.product_id=p.id AND st.branch_id=? WHERE p.active=1 ORDER BY p.product_name');$s->execute([$branch]);$stockRows=$s->fetchAll();
+$locationName=$branch===0?'Central Godown':($_SESSION['branch_name']??'Selected Branch');foreach($branches as $b)if((int)$b['id']===$branch)$locationName=$b['branch_name'].' ('.$b['branch_code'].')';
+inventory_flash_page('Product Stock');
+echo '<div class="inv-head"><div><h1>'.(inventory_is_warehouse_user()?'Warehouse Stock Management':'Stock Management').'</h1><p class="inv-muted">'.(inventory_is_warehouse_user()?'Maintain Central Godown stock and send stock to branches.':'Central godown stock and branch-wise stock. Transfer stock from godown to branches.').'</p></div><div class="inv-actions">'.(inventory_is_warehouse_user()?'':'<a class="inv-btn alt" href="product_catalog.php">Products</a>').'<a class="inv-btn alt" href="product_transfers.php">Branch Stock Transfer</a>'.(inventory_is_warehouse_user()?'':'<a class="inv-btn" href="product_sale.php">New Sale</a>').'</div></div>';
+if($msg)echo '<div class="inv-alert">'.inventory_escape($msg).'</div>';if($err)echo '<div class="inv-alert inv-error">'.inventory_escape($err).'</div>';
+if(inventory_is_warehouse_user()){ echo '<p class="inv-muted">Location: Central Godown</p>'; } elseif(inventory_is_admin()){echo '<form method="get" class="inv-card inv-form" style="margin-bottom:16px"><label>Stock Location<select name="branch_id" required><option value="0" '.($branch===0?'selected':'').'>Central Godown</option>';foreach($branches as $b)echo '<option value="'.(int)$b['id'].'" '.($branch===(int)$b['id']?'selected':'').'>'.inventory_escape($b['branch_name'].' ('.$b['branch_code'].')').'</option>';echo '</select></label><button class="inv-btn">View Stock</button></form>';}else echo '<p class="inv-muted">Branch: '.inventory_escape($locationName).'</p>';
+echo '<section class="inv-card"><h2>Stock In / Adjustment — '.inventory_escape($locationName).'</h2><form method="post" class="inv-form">'.inventory_csrf_input().'<input type="hidden" name="branch_id" value="'.$branch.'"><label>Product<select name="product_id" required><option value="">Select product</option>';foreach($products as $p)if((int)$p['track_stock'])echo '<option value="'.(int)$p['id'].'">'.inventory_escape($p['product_name'].' — '.$p['sku']).'</option>';echo '</select></label><label>Action<select name="action"><option value="stock_in">Stock In / Purchase Received (+)</option><option value="adjust_down">Stock Adjustment (-)</option></select></label><label>Quantity<input type="number" name="quantity" min="0.001" step="0.001" required></label><label>Unit Cost (₹)<input type="number" name="unit_cost" min="0" step="0.01" value="0"></label><label>Note / Supplier / Reason<input name="note" maxlength="255" placeholder="Invoice no., supplier or reason"></label><button class="inv-btn green">Update Stock</button></form></section>';
+echo '<section class="inv-card" style="margin-top:16px"><h2>Current Stock — '.inventory_escape($locationName).'</h2><div class="inv-table-wrap"><table class="inv-table"><thead><tr><th>SKU</th><th>Product</th><th>Category</th><th>Unit</th><th>Available Qty</th><th>Cost</th><th>Selling Price</th><th>Stock Value</th></tr></thead><tbody>';foreach($stockRows as $r){$low=(float)$r['quantity']<=5;echo '<tr><td>'.inventory_escape($r['sku']).'</td><td>'.inventory_escape($r['product_name']).'</td><td>'.inventory_escape($r['category']).'</td><td>'.inventory_escape($r['unit']).'</td><td class="'.($low?'inv-low':'').'">'.number_format((float)$r['quantity'],3).($low?' · LOW':'').'</td><td>'.money($r['cost_price']).'</td><td>'.money($r['selling_price']).'</td><td>'.money((float)$r['quantity']*(float)$r['cost_price']).'</td></tr>';}if(!$stockRows)echo '<tr><td colspan="8">No products added yet.</td></tr>';echo '</tbody></table></div><p class="inv-muted">Low-stock warning threshold: 5 units. Central Godown is stored as stock location ID 0; branch stock remains separate.</p></section>';
+inventory_end_page();

@@ -1,0 +1,71 @@
+/* AVG STOCK PLUS Billing System - mobile menu interaction patch v3 */
+/* This file is loaded after assets/style.css. Desktop is intentionally untouched. */
+@media screen and (max-width: 760px) {
+  html body .app-shell { overflow-x: clip !important; }
+  html body .topbar .mobile-menu-toggle {
+    display: flex !important; visibility: visible !important;
+    align-items: center !important; justify-content: center !important;
+    cursor: pointer !important; touch-action: manipulation !important;
+    position: relative !important; z-index: 10031 !important;
+  }
+  html body .app-body { display: block !important; position: relative !important; overflow: visible !important; }
+  html body .sidebar {
+    display: flex !important;
+    position: fixed !important;
+    left: 0 !important; top: 0 !important; bottom: 0 !important;
+    right: auto !important;
+    width: min(86vw, 340px) !important;
+    max-width: 86vw !important; min-width: 0 !important;
+    height: 100vh !important; height: 100dvh !important;
+    max-height: 100vh !important; max-height: 100dvh !important;
+    box-sizing: border-box !important;
+    margin: 0 !important;
+    overflow: hidden !important;
+    transform: translate3d(-110%, 0, 0) !important;
+    transition: transform .22s ease !important;
+    z-index: 10021 !important;
+    pointer-events: none !important;
+  }
+  html body.mobile-menu-open .sidebar {
+    transform: translate3d(0, 0, 0) !important;
+    pointer-events: auto !important;
+  }
+  html body .sidebar .mobile-menu-close {
+    display: flex !important; position: absolute !important;
+    top: 10px !important; right: 12px !important; left: auto !important;
+    width: 38px !important; height: 38px !important;
+    align-items: center !important; justify-content: center !important;
+    z-index: 10023 !important; cursor: pointer !important;
+    touch-action: manipulation !important;
+  }
+  html body .sidebar .side-nav {
+    display: flex !important; flex-direction: column !important;
+    flex: 1 1 auto !important; min-height: 0 !important;
+    width: 100% !important; margin-top: 48px !important;
+    overflow-y: auto !important; overflow-x: hidden !important;
+    padding: 0 2px 16px !important; box-sizing: border-box !important;
+    gap: 5px !important;
+  }
+  html body .sidebar .side-nav a {
+    display: flex !important; position: relative !important;
+    width: 100% !important; min-height: 46px !important;
+    flex: 0 0 auto !important; box-sizing: border-box !important;
+    pointer-events: auto !important; touch-action: manipulation !important;
+    cursor: pointer !important; z-index: 10022 !important;
+  }
+  html body .mobile-menu-overlay {
+    display: block !important; position: fixed !important; inset: 0 !important;
+    z-index: 10020 !important; background: rgba(4,20,52,.58) !important;
+    opacity: 0 !important; visibility: hidden !important;
+    pointer-events: none !important;
+  }
+  html body.mobile-menu-open .mobile-menu-overlay {
+    opacity: 1 !important; visibility: visible !important;
+    pointer-events: auto !important;
+  }
+  html body.mobile-menu-open { overflow: hidden !important; }
+}
+@media screen and (min-width: 761px) {
+  .mobile-menu-toggle, .mobile-menu-close, .mobile-menu-overlay { display: none !important; }
+  .sidebar { transform: none !important; pointer-events: auto !important; }
+}

@@ -1,0 +1,10 @@
+CREATE TABLE IF NOT EXISTS fcm_device_tokens (
+    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token VARCHAR(4096) NOT NULL,
+    user_agent VARCHAR(500) NULL,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_fcm_user_token (user_id, token(191)),
+    KEY idx_fcm_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

@@ -1,0 +1,15 @@
+AVG STOCK PLUS – Warehouse Stock Product Request Access Patch
+
+The Product Request approval page must be allowed through the existing Warehouse Stock direct-URL restriction.
+
+In config.php, find:
+
+$warehouseAllowedPages = ['product_stock.php', 'product_transfers.php', 'logout.php', 'change_password.php', 'login.php'];
+
+Replace it with:
+
+$warehouseAllowedPages = ['product_stock.php', 'product_transfers.php', 'product_request_admin.php', 'logout.php', 'change_password.php', 'login.php'];
+
+No other config.php logic needs to be changed.
+
+After this patch, a Warehouse Stock account can open Product Requests directly and use the Verify & Approve → Transfer Stock flow. Main Admin access continues to work.

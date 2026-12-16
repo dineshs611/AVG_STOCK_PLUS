@@ -1,0 +1,731 @@
+<?php
+require_once __DIR__ . '/config.php';
+login_required();
+
+/*
+ * Land Saving Scheme
+ * 20-member monthly shuffle + company fixed return workflow.
+ * This module keeps winner history; members are marked EXITED instead of deleted.
+ */
+
+try {
+    $pdo->exec("CREATE TABLE IF NOT EXISTS land_saving_groups (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+        group_code VARCHAR(40) NOT NULL,
+        group_name VARCHAR(150) NOT NULL,
+        branch_id INT NOT NULL,
+        monthly_contribution DECIMAL(14,2) NOT NULL DEFAULT 0,
+        fixed_return_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+        total_members TINYINT UNSIGNED NOT NULL DEFAULT 20,
+        start_month DATE NOT NULL,
+        status ENUM('OPEN','ACTIVE','COMPLETED','CANCELLED') NOT NULL DEFAULT 'OPEN',
+        created_by INT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id), UNIQUE KEY uq_land_group_code (group_code),
+        KEY idx_land_group_branch (branch_id), KEY idx_land_group_status (status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS land_saving_members (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        group_id INT UNSIGNED NOT NULL,
+        member_no TINYINT UNSIGNED NOT NULL,
+        customer_id INT NOT NULL,
+        status ENUM('ACTIVE','WINNER','RETURN_PENDING','EXITED','REMOVED') NOT NULL DEFAULT 'ACTIVE',
+        joined_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        exited_at DATETIME NULL,
+        exit_cycle TINYINT UNSIGNED NULL,
+        PRIMARY KEY (id), UNIQUE KEY uq_land_member_no (group_id, member_no),
+        UNIQUE KEY uq_land_customer (group_id, customer_id),
+        KEY idx_land_member_group_status (group_id,status), KEY idx_land_member_customer (customer_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS land_saving_cycles (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        group_id INT UNSIGNED NOT NULL,
+        cycle_no TINYINT UNSIGNED NOT NULL,
+        cycle_month DATE NOT NULL,
+        winner_member_id BIGINT UNSIGNED NULL,
+        winner_customer_id INT NULL,
+        return_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+        status ENUM('READY','WINNER_SELECTED','RETURN_PAID') NOT NULL DEFAULT 'READY',
+        selected_at DATETIME NULL,
+        return_paid_at DATETIME NULL,
+        return_reference VARCHAR(120) NULL,
+        selected_by INT NULL,
+        return_paid_by INT NULL,
+        notes VARCHAR(500) NULL,
+        PRIMARY KEY (id), UNIQUE KEY uq_land_cycle (group_id,cycle_no), KEY idx_land_cycle_status (group_id,status)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+    $pdo->exec("CREATE TABLE IF NOT EXISTS land_saving_monthly_schedule (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        group_id INT UNSIGNED NOT NULL,
+        cycle_no TINYINT UNSIGNED NOT NULL,
+        cycle_month DATE NOT NULL,
+        contribution_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+        return_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+        status ENUM('OPEN','LOCKED','COMPLETED') NOT NULL DEFAULT 'OPEN',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id), UNIQUE KEY uq_land_month_schedule (group_id,cycle_no),
+        KEY idx_land_month_group (group_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+} catch (Throwable $e) {
+    http_response_code(500);
+    exit('Land Saving database setup failed: ' . e($e->getMessage()));
+}
+
+/*
+ * Backward-compatible schema repair. Older Land Saving installations may already
+ * have the tables with an earlier column set. CREATE TABLE IF NOT EXISTS does not
+ * modify an existing table, so add any missing columns before the page queries run.
+ */
+try {
+    $schemaColumns = function($table) use ($pdo) {
+        $out = [];
+        $st = $pdo->query('SHOW COLUMNS FROM `' . str_replace('`','', $table) . '`');
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $row) { $out[$row['Field']] = true; }
+        return $out;
+    };
+    $ensureColumn = function($table, $column, $definition) use ($pdo, $schemaColumns) {
+        $cols = $schemaColumns($table);
+        if (!isset($cols[$column])) {
+            $pdo->exec('ALTER TABLE `' . str_replace('`','', $table) . '` ADD COLUMN `' . str_replace('`','', $column) . '` ' . $definition);
+        }
+    };
+
+    $ensureColumn('land_saving_groups', 'group_code', "VARCHAR(40) NOT NULL DEFAULT ''");
+    $ensureColumn('land_saving_groups', 'group_name', "VARCHAR(150) NOT NULL DEFAULT ''");
+    $ensureColumn('land_saving_groups', 'branch_id', "INT NOT NULL DEFAULT 0");
+    $ensureColumn('land_saving_groups', 'monthly_contribution', "DECIMAL(14,2) NOT NULL DEFAULT 0");
+    $ensureColumn('land_saving_groups', 'variable_contribution', "TINYINT(1) NOT NULL DEFAULT 0");
+    $ensureColumn('land_saving_members', 'contribution_amount', "DECIMAL(14,2) NOT NULL DEFAULT 0");
+    $ensureColumn('land_saving_members', 'payment_id', "BIGINT UNSIGNED NULL");
+    $ensureColumn('land_saving_groups', 'fixed_return_amount', "DECIMAL(14,2) NOT NULL DEFAULT 0");
+    $ensureColumn('land_saving_groups', 'total_members', "TINYINT UNSIGNED NOT NULL DEFAULT 20");
+    $ensureColumn('land_saving_groups', 'start_month', "DATE NOT NULL DEFAULT '2000-01-01'");
+    $ensureColumn('land_saving_groups', 'status', "ENUM('OPEN','ACTIVE','COMPLETED','CANCELLED') NOT NULL DEFAULT 'OPEN'");
+    $ensureColumn('land_saving_groups', 'created_by', "INT NULL");
+    $ensureColumn('land_saving_groups', 'created_at', "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
+    $ensureColumn('land_saving_groups', 'updated_at', "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP");
+
+    $ensureColumn('land_saving_members', 'group_id', "INT UNSIGNED NOT NULL");
+    $ensureColumn('land_saving_members', 'member_no', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+    $ensureColumn('land_saving_members', 'customer_id', "INT NOT NULL");
+    $ensureColumn('land_saving_members', 'status', "ENUM('ACTIVE','WINNER','RETURN_PENDING','EXITED','REMOVED') NOT NULL DEFAULT 'ACTIVE'");
+    $ensureColumn('land_saving_members', 'joined_at', "DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP");
+    $ensureColumn('land_saving_members', 'exited_at', "DATETIME NULL");
+    $ensureColumn('land_saving_members', 'exit_cycle', "TINYINT UNSIGNED NULL");
+
+    $ensureColumn('land_saving_cycles', 'group_id', "INT UNSIGNED NOT NULL");
+    $ensureColumn('land_saving_cycles', 'cycle_no', "TINYINT UNSIGNED NOT NULL DEFAULT 1");
+    $ensureColumn('land_saving_cycles', 'cycle_month', "DATE NOT NULL DEFAULT '2000-01-01'");
+    $ensureColumn('land_saving_cycles', 'winner_member_id', "BIGINT UNSIGNED NULL");
+    $ensureColumn('land_saving_cycles', 'winner_customer_id', "INT NULL");
+    $ensureColumn('land_saving_cycles', 'return_amount', "DECIMAL(14,2) NOT NULL DEFAULT 0");
+    $ensureColumn('land_saving_cycles', 'status', "ENUM('READY','WINNER_SELECTED','RETURN_PAID') NOT NULL DEFAULT 'READY'");
+    $ensureColumn('land_saving_cycles', 'selected_at', "DATETIME NULL");
+    $ensureColumn('land_saving_cycles', 'return_paid_at', "DATETIME NULL");
+    $ensureColumn('land_saving_cycles', 'return_reference', "VARCHAR(120) NULL");
+    $ensureColumn('land_saving_cycles', 'selected_by', "INT NULL");
+    $ensureColumn('land_saving_cycles', 'return_paid_by', "INT NULL");
+    $ensureColumn('land_saving_cycles', 'notes', "VARCHAR(500) NULL");
+    // Monthly schedule: contribution is fixed for every member; company return changes by month.
+    $pdo->exec("CREATE TABLE IF NOT EXISTS land_saving_monthly_schedule (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+        group_id INT UNSIGNED NOT NULL,
+        cycle_no TINYINT UNSIGNED NOT NULL,
+        cycle_month DATE NOT NULL,
+        contribution_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+        return_amount DECIMAL(14,2) NOT NULL DEFAULT 0,
+        status ENUM('OPEN','LOCKED','COMPLETED') NOT NULL DEFAULT 'OPEN',
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (id), UNIQUE KEY uq_land_month_schedule (group_id,cycle_no),
+        KEY idx_land_month_group (group_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci");
+    $ensureColumn('land_saving_monthly_schedule', 'return_amount', "DECIMAL(14,2) NOT NULL DEFAULT 0");
+} catch (Throwable $e) {
+    http_response_code(500);
+    exit('Land Saving schema migration failed: ' . e($e->getMessage()));
+}
+
+$title = 'Land Saving Scheme';
+$msg = '';
+$msgType = 'success';
+
+function land_can_branch($branchId) {
+    $branchId = (int)$branchId;
+    if (is_main_admin()) return true;
+    if (is_branch_head()) return in_array($branchId, assigned_branch_ids(), true);
+    if (is_director()) return in_array($branchId, director_assigned_branch_ids(), true);
+    return $branchId > 0 && $branchId === current_branch_id();
+}
+function land_branch_id_for_user($requested) {
+    $requested = (int)$requested;
+    if (is_main_admin()) return $requested;
+    return current_branch_id();
+}
+function land_month_label($date) { return date('M Y', strtotime($date)); }
+function land_redirect($gid = 0, $msg = '') {
+    $url = 'land_saving.php';
+    $params = [];
+    if ($gid) $params['group_id'] = $gid;
+    if ($msg !== '') $params['msg'] = $msg;
+    if ($params) $url .= '?' . http_build_query($params);
+    header('Location: ' . $url);
+    exit;
+}
+
+if (isset($_GET['msg'])) $msg = (string)$_GET['msg'];
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    check_csrf();
+    $action = $_POST['action'] ?? '';
+
+    try {
+        if ($action === 'create_group') {
+            $name = trim($_POST['group_name'] ?? '');
+            $branchId = land_branch_id_for_user($_POST['branch_id'] ?? 0);
+            $monthly = (float)($_POST['monthly_contribution'] ?? 0);
+            $currentReturn = (float)($_POST['current_return_amount'] ?? 0);
+            $start = trim($_POST['start_month'] ?? '');
+            if ($monthly <= 0) throw new RuntimeException('Monthly contribution must be greater than 0.');
+            if ($currentReturn < 0) throw new RuntimeException('Company return must be 0 or greater.');
+            if ($name === '' || !$branchId || !$start) throw new RuntimeException('Please fill all group details correctly.');
+            $return = $currentReturn;
+            if (!land_can_branch($branchId)) throw new RuntimeException('You do not have permission for this branch.');
+            // The group name is the business identity for a branch. Never create a
+            // second unfinished group with the same name, even if an older record was
+            // incorrectly left ACTIVE with fewer than 20 members.
+            $allowedAmounts=[5000.00,10000.00,15000.00,20000.00,25000.00];
+            $amountOk=false; foreach($allowedAmounts as $av){ if(abs($monthly-$av)<0.01){$monthly=$av;$amountOk=true;break;} }
+            if(!$amountOk) throw new RuntimeException('Land Saving group amount must be ₹5,000, ₹10,000, ₹15,000, ₹20,000 or ₹25,000.');
+            $dupQ = $pdo->prepare("SELECT g.*,
+                (SELECT COUNT(*) FROM land_saving_members m WHERE m.group_id=g.id AND m.status<>'REMOVED') AS member_count,
+                (SELECT COUNT(*) FROM land_saving_cycles c WHERE c.group_id=g.id) AS cycle_count
+                FROM land_saving_groups g
+                WHERE g.branch_id=? AND ABS(g.monthly_contribution-?)<0.01
+                  AND g.status NOT IN ('COMPLETED','CANCELLED')
+                ORDER BY g.id ASC LIMIT 1");
+            $dupQ->execute([$branchId, $monthly]);
+            $existing = $dupQ->fetch(PDO::FETCH_ASSOC);
+            if ($existing) {
+                $existingMembers = (int)$existing['member_count'];
+                $existingCycles = (int)$existing['cycle_count'];
+                if ($existingMembers >= (int)$existing['total_members']) {
+                    land_redirect((int)$existing['id'], 'The group name ' . $existing['group_name'] . ' already belongs to ' . $existing['group_code'] . ' and is full (' . $existingMembers . '/' . $existing['total_members'] . '). No duplicate group was created.');
+                }
+                if ($existingCycles > 0) {
+                    land_redirect((int)$existing['id'], 'The group name ' . $existing['group_name'] . ' is already in progress as ' . $existing['group_code'] . '. No duplicate group was created.');
+                }
+                $pdo->prepare("UPDATE land_saving_groups SET status='OPEN', monthly_contribution=?, fixed_return_amount=?, start_month=? WHERE id=?")
+                    ->execute([$monthly,$return,$start,(int)$existing['id']]);
+                $sq = $pdo->prepare("INSERT INTO land_saving_monthly_schedule(group_id,cycle_no,cycle_month,contribution_amount,return_amount,status) VALUES(?,?,?,?,?,'OPEN') ON DUPLICATE KEY UPDATE contribution_amount=VALUES(contribution_amount), return_amount=VALUES(return_amount), status='OPEN'");
+                $sq->execute([(int)$existing['id'],1,$start,$monthly,$return]);
+                land_redirect((int)$existing['id'], 'Existing group ' . $existing['group_code'] . ' opened. No separate group was created. Continue adding members to this same group.');
+            }
+            $dt = DateTime::createFromFormat('Y-m-d', $start);
+            if (!$dt) throw new RuntimeException('Invalid start month.');
+            $bq = $pdo->prepare('SELECT branch_code FROM branches WHERE id=? AND active=1 LIMIT 1');
+            $bq->execute([$branchId]);
+            $branchCode = strtoupper(trim((string)$bq->fetchColumn()));
+            if ($branchCode === '') throw new RuntimeException('Active branch not found.');
+            $safeBranch = preg_replace('/[^A-Z0-9]/', '', $branchCode);
+            $prefix = 'LSG/' . $safeBranch . '/' . (int)$monthly . '/';
+            $sq = $pdo->prepare('SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(group_code,'/',-1) AS UNSIGNED)),0) FROM land_saving_groups WHERE branch_id=? AND group_code LIKE ?');
+            $sq->execute([$branchId, $prefix . '%']);
+            $seq = (int)$sq->fetchColumn() + 1;
+            $code = $prefix . str_pad((string)$seq, 3, '0', STR_PAD_LEFT);
+            $q = $pdo->prepare('INSERT INTO land_saving_groups(group_code,group_name,branch_id,monthly_contribution,fixed_return_amount,total_members,start_month,created_by) VALUES(?,?,?,?,?,20,?,?)');
+            $q->execute([$code,$name,$branchId,$monthly,$return,$start,(int)$_SESSION['uid']]);
+            $gid = (int)$pdo->lastInsertId();
+            $startDt = new DateTime($start);
+            $sq = $pdo->prepare('INSERT INTO land_saving_monthly_schedule(group_id,cycle_no,cycle_month,contribution_amount,return_amount,status) VALUES(?,?,?,?,?,?)');
+            $sq->execute([$gid,1,$startDt->format('Y-m-d'),$monthly,$currentReturn,'OPEN']);
+            land_redirect($gid, 'Group created. The monthly contribution is fixed for all members. Enter/update only the current month company return when needed.');
+        }
+
+        if ($action === 'save_schedule') {
+            $gid = (int)($_POST['group_id'] ?? 0);
+            $gq = $pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? LIMIT 1');
+            $gq->execute([$gid]);
+            $g = $gq->fetch();
+            if (!$g || !land_can_branch($g['branch_id'])) throw new RuntimeException('Group access denied.');
+            if ($g['status'] === 'COMPLETED' || $g['status'] === 'CANCELLED') throw new RuntimeException('This group is already completed/cancelled.');
+            $return = (float)($_POST['current_return_amount'] ?? 0);
+            if ($return < 0) throw new RuntimeException('Company return must be 0 or greater.');
+            $cycleNoQ = $pdo->prepare('SELECT COALESCE(MAX(cycle_no),0)+1 FROM land_saving_cycles WHERE group_id=?');
+            $cycleNoQ->execute([$gid]);
+            $cycleNo = (int)$cycleNoQ->fetchColumn();
+            if ($cycleNo > 20) throw new RuntimeException('This group has completed all 20 cycles.');
+            $dt = new DateTime($g['start_month']);
+            $dt->modify('+' . ($cycleNo - 1) . ' months');
+            $month = $dt->format('Y-m-d');
+            $ins = $pdo->prepare("INSERT INTO land_saving_monthly_schedule(group_id,cycle_no,cycle_month,contribution_amount,return_amount,status) VALUES(?,?,?,?,?,'OPEN') ON DUPLICATE KEY UPDATE contribution_amount=VALUES(contribution_amount), return_amount=VALUES(return_amount), status=IF(status='LOCKED',status,'OPEN')");
+            $ins->execute([$gid,$cycleNo,(string)$month,(float)$g['monthly_contribution'],$return]);
+            $pdo->prepare('UPDATE land_saving_groups SET fixed_return_amount=? WHERE id=?')->execute([$return,$gid]);
+            land_redirect($gid, 'Current month company return updated: ' . money($return) . ' for ' . land_month_label($month) . '.');
+        }
+
+        if ($action === 'edit_group') {
+            if (!is_main_admin()) throw new RuntimeException('Only Main Admin can edit Land Saving groups.');
+            $gid=(int)($_POST['group_id']??0); $name=trim($_POST['group_name']??'');
+            $branchId=land_branch_id_for_user($_POST['branch_id']??0); $monthly=(float)($_POST['monthly_contribution']??0);
+            $return=(float)($_POST['current_return_amount']??0); $start=trim($_POST['start_month']??'');
+            if($gid<=0 || $name==='' || $branchId<=0 || $monthly<=0 || $return<0 || !$start) throw new RuntimeException('Please enter valid group details.');
+            $gq=$pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? LIMIT 1'); $gq->execute([$gid]); $g=$gq->fetch();
+            if(!$g || !land_can_branch($g['branch_id'])) throw new RuntimeException('Group access denied.');
+            $mcq=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'"); $mcq->execute([$gid]); $memberCount=(int)$mcq->fetchColumn();
+            $ccq=$pdo->prepare('SELECT COUNT(*) FROM land_saving_cycles WHERE group_id=?'); $ccq->execute([$gid]); $cycleCount=(int)$ccq->fetchColumn();
+            if($memberCount>0 || $cycleCount>0) throw new RuntimeException('This group already has members or shuffle history. Use View / Manage to update the current month return.');
+            if(!land_can_branch($branchId)) throw new RuntimeException('You do not have permission for the selected branch.');
+            $dup=$pdo->prepare("SELECT id FROM land_saving_groups WHERE id<>? AND branch_id=? AND LOWER(TRIM(group_name))=LOWER(TRIM(?)) AND status NOT IN ('COMPLETED','CANCELLED') LIMIT 1");
+            $dup->execute([$gid,$branchId,$name]); if($dup->fetch()) throw new RuntimeException('Another active/open group already uses this group name in the selected branch.');
+            $dt=DateTime::createFromFormat('Y-m-d',$start); if(!$dt) throw new RuntimeException('Invalid start month.');
+            $pdo->prepare("UPDATE land_saving_groups SET group_name=?,branch_id=?,monthly_contribution=?,fixed_return_amount=?,start_month=?,status='OPEN' WHERE id=?")->execute([$name,$branchId,$monthly,$return,$start,$gid]);
+            $pdo->prepare("INSERT INTO land_saving_monthly_schedule(group_id,cycle_no,cycle_month,contribution_amount,return_amount,status) VALUES(?,?,?,?,?,'OPEN') ON DUPLICATE KEY UPDATE cycle_month=VALUES(cycle_month), contribution_amount=VALUES(contribution_amount), return_amount=VALUES(return_amount), status='OPEN'")->execute([$gid,1,$start,$monthly,$return]);
+            land_redirect($gid,'Group details updated successfully.');
+        }
+
+        if ($action === 'delete_group') {
+            if (!is_main_admin()) throw new RuntimeException('Only Main Admin can delete Land Saving groups.');
+            $gid=(int)($_POST['group_id']??0); $gq=$pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? LIMIT 1'); $gq->execute([$gid]); $g=$gq->fetch();
+            if(!$g || !land_can_branch($g['branch_id'])) throw new RuntimeException('Group access denied.');
+            $mcq=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'"); $mcq->execute([$gid]); $memberCount=(int)$mcq->fetchColumn();
+            $ccq=$pdo->prepare('SELECT COUNT(*) FROM land_saving_cycles WHERE group_id=?'); $ccq->execute([$gid]); $cycleCount=(int)$ccq->fetchColumn();
+            if($memberCount>0 || $cycleCount>0) throw new RuntimeException('This group cannot be deleted because it has members or shuffle history.');
+            $pdo->beginTransaction();
+            $pdo->prepare('DELETE FROM land_saving_monthly_schedule WHERE group_id=?')->execute([$gid]);
+            $pdo->prepare('DELETE FROM land_saving_members WHERE group_id=?')->execute([$gid]);
+            $pdo->prepare('DELETE FROM land_saving_cycles WHERE group_id=?')->execute([$gid]);
+            $pdo->prepare('DELETE FROM land_saving_groups WHERE id=?')->execute([$gid]);
+            $pdo->commit(); land_redirect(0,'Group deleted successfully.');
+        }
+
+        if ($action === 'add_member') {
+            $gid = (int)($_POST['group_id'] ?? 0);
+            $customerId = (int)($_POST['customer_id'] ?? 0);
+            if ($gid <= 0) throw new RuntimeException('Please select a Land Saving group.');
+            if ($customerId <= 0) throw new RuntimeException('Please select a customer.');
+
+            // Lock the selected group while adding a member. This guarantees that
+            // the 20-member limit cannot be exceeded even if two requests arrive
+            // at almost the same time.
+            $pdo->beginTransaction();
+            $gq = $pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? LIMIT 1 FOR UPDATE');
+            $gq->execute([$gid]);
+            $g = $gq->fetch();
+            if (!$g) throw new RuntimeException('Selected group was not found.');
+            if (!land_can_branch($g['branch_id'])) throw new RuntimeException('You do not have permission for this group.');
+            $countQ = $pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'");
+            $countQ->execute([$gid]);
+            $count = (int)$countQ->fetchColumn();
+
+            // Older versions could leave an empty/incomplete group marked ACTIVE.
+            // Re-open it automatically so the Add Member button and the POST action
+            // use the same exact group until it reaches 20 members.
+            if ($count < (int)$g['total_members'] && $g['status'] === 'ACTIVE') {
+                $cycleCheck = $pdo->prepare('SELECT COUNT(*) FROM land_saving_cycles WHERE group_id=?');
+                $cycleCheck->execute([$gid]);
+                if ((int)$cycleCheck->fetchColumn() === 0) {
+                    $pdo->prepare("UPDATE land_saving_groups SET status='OPEN' WHERE id=?")->execute([$gid]);
+                    $g['status'] = 'OPEN';
+                }
+            }
+
+            if ($g['status'] !== 'OPEN') throw new RuntimeException('This group is already full/active. No more members can be added to this group.');
+
+            if ($count >= (int)$g['total_members']) {
+                $pdo->prepare("UPDATE land_saving_groups SET status='ACTIVE' WHERE id=?")->execute([$gid]);
+                throw new RuntimeException('This group already has 20 members. It is now ACTIVE and cannot accept another member.');
+            }
+
+            // Resolve the customer's branch the same way the main billing module does.
+            // Older customers may have customers.branch_id = NULL, while their
+            // historical payment records still contain the correct branch_id.
+            $cq = $pdo->prepare("SELECT c.id,c.customer_name,c.phone,
+                COALESCE(c.branch_id,
+                    (SELECT p0.branch_id FROM payments p0
+                     WHERE p0.customer_id=c.id AND p0.branch_id IS NOT NULL
+                     ORDER BY p0.paid_at ASC,p0.id ASC LIMIT 1)
+                ) AS resolved_branch_id
+                FROM customers c WHERE c.id=? LIMIT 1");
+            $cq->execute([$customerId]);
+            $c = $cq->fetch();
+            if (!$c) throw new RuntimeException('Customer not found.');
+            $resolvedBranch = (int)($c['resolved_branch_id'] ?? 0);
+            if ($resolvedBranch > 0 && $resolvedBranch !== (int)$g['branch_id']) {
+                throw new RuntimeException('Customer belongs to a different branch. Please select a customer from the selected branch.');
+            }
+            // Some older customers were created before customers.branch_id was added
+            // and have no historical payment branch either. For a Main Admin, safely
+            // assign such an unassigned customer to the selected Land Saving group branch
+            // so the customer can be enrolled instead of silently failing the membership flow.
+            if ($resolvedBranch === 0) {
+                $uq = $pdo->prepare("UPDATE customers SET branch_id=? WHERE id=? AND (branch_id IS NULL OR branch_id=0)");
+                $uq->execute([(int)$g['branch_id'], $customerId]);
+            }
+
+            $dq = $pdo->prepare("SELECT id,status FROM land_saving_members WHERE group_id=? AND customer_id=? LIMIT 1");
+            $existingMember = $dq->fetch(PDO::FETCH_ASSOC);
+            if ($existingMember && ($existingMember['status'] ?? '') !== 'REMOVED') {
+                throw new RuntimeException('This customer is already in the selected group.');
+            }
+
+            $usedQ = $pdo->prepare("SELECT member_no FROM land_saving_members WHERE group_id=? AND status<>'REMOVED' ORDER BY member_no");
+            $usedQ->execute([$gid]);
+            $used = array_map('intval', $usedQ->fetchAll(PDO::FETCH_COLUMN));
+            $memberNo = 1;
+            while (in_array($memberNo, $used, true)) $memberNo++;
+
+            if ($existingMember && ($existingMember['status'] ?? '') === 'REMOVED') {
+                $iq = $pdo->prepare("UPDATE land_saving_members SET member_no=?,status='ACTIVE',joined_at=NOW(),exited_at=NULL,exit_cycle=NULL WHERE id=? AND group_id=?");
+                $iq->execute([$memberNo,(int)$existingMember['id'],$gid]);
+            } else {
+                $iq = $pdo->prepare("INSERT INTO land_saving_members(group_id,member_no,customer_id,status) VALUES(?,?,?,'ACTIVE')");
+                $iq->execute([$gid,$memberNo,$customerId]);
+            }
+
+            // Verify that the membership row was committed against the EXACT
+            // selected group. If the count did not increase, stop and show an
+            // error instead of silently displaying 0/20.
+            $verifyQ = $pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'");
+            $verifyQ->execute([$gid]);
+            $newCount = (int)$verifyQ->fetchColumn();
+            if ($newCount <= $count) {
+                throw new RuntimeException('Member was not saved to the selected group. Please retry.');
+            }
+
+            if ($newCount >= (int)$g['total_members']) {
+                $pdo->prepare("UPDATE land_saving_groups SET status='ACTIVE' WHERE id=?")->execute([$gid]);
+            }
+            $pdo->commit();
+
+            land_redirect($gid, $newCount >= 20
+                ? '20 members added to ' . $g['group_name'] . '. This group is now ACTIVE and no more members can be added.'
+                : 'Member added to ' . $g['group_name'] . '. Current members: ' . $newCount . '/20.');
+        }
+
+        if ($action === 'remove_member') {
+            $gid=(int)($_POST['group_id']??0);$mid=(int)($_POST['member_id']??0);
+            $gq=$pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? LIMIT 1');$gq->execute([$gid]);$g=$gq->fetch();
+            if(!$g || !land_can_branch($g['branch_id'])) throw new RuntimeException('Group access denied.');
+            if($g['status']!=='OPEN') throw new RuntimeException('Members cannot be removed after the group becomes ACTIVE.');
+            $q=$pdo->prepare("UPDATE land_saving_members SET status='REMOVED' WHERE id=? AND group_id=? AND status='ACTIVE'");$q->execute([$mid,$gid]);
+            land_redirect($gid,'Member removed before activation.');
+        }
+
+        if ($action === 'run_shuffle') {
+            if (!is_main_admin()) throw new RuntimeException('Only Main Admin can update the Land Saving winner list.');
+            $gid=(int)($_POST['group_id']??0);
+            $pdo->beginTransaction();
+            $gq=$pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? FOR UPDATE');$gq->execute([$gid]);$g=$gq->fetch();
+            if(!$g || !land_can_branch($g['branch_id'])) throw new RuntimeException('Group access denied.');
+            if($g['status']!=='ACTIVE') throw new RuntimeException('Group must have exactly 20 members and be ACTIVE before shuffling.');
+            $countQ=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status IN ('ACTIVE','WINNER','RETURN_PENDING')");$countQ->execute([$gid]);$activeCount=(int)$countQ->fetchColumn();
+            if($activeCount < 1) throw new RuntimeException('No active members remain.');
+            $pendingQ=$pdo->prepare("SELECT id,cycle_no FROM land_saving_cycles WHERE group_id=? AND status='WINNER_SELECTED' LIMIT 1 FOR UPDATE");$pendingQ->execute([$gid]);
+            if($pendingQ->fetch()) throw new RuntimeException('Previous winner return is still pending. Mark the return as paid before the next shuffle.');
+            $cycleNoQ=$pdo->prepare('SELECT COALESCE(MAX(cycle_no),0)+1 FROM land_saving_cycles WHERE group_id=?');$cycleNoQ->execute([$gid]);$cycleNo=(int)$cycleNoQ->fetchColumn();
+            if($cycleNo>20) throw new RuntimeException('This group has completed all 20 cycles.');
+            $start=new DateTime($g['start_month']);$start->modify('+' . ($cycleNo-1) . ' months');$cycleMonth=$start->format('Y-m-d');
+            $sq=$pdo->prepare('SELECT contribution_amount,return_amount FROM land_saving_monthly_schedule WHERE group_id=? AND cycle_no=? LIMIT 1 FOR UPDATE');
+            $sq->execute([$gid,$cycleNo]);$scheduleRow=$sq->fetch(PDO::FETCH_ASSOC);
+            if (!$scheduleRow || (float)$scheduleRow['contribution_amount'] <= 0) throw new RuntimeException('Monthly contribution amount is not configured for ' . land_month_label($cycleMonth) . '.');
+            $scheduleReturn=(float)$scheduleRow['return_amount'];
+            $mq=$pdo->prepare("SELECT id,member_no,customer_id FROM land_saving_members WHERE group_id=? AND status='ACTIVE' ORDER BY member_no FOR UPDATE");$mq->execute([$gid]);$members=$mq->fetchAll();
+            if(!$members) throw new RuntimeException('No ACTIVE members available for this shuffle.');
+            $winner=$members[random_int(0,count($members)-1)];
+            $iq=$pdo->prepare('INSERT INTO land_saving_cycles(group_id,cycle_no,cycle_month,winner_member_id,winner_customer_id,return_amount,status,selected_at,selected_by) VALUES(?,?,?,?,?,?,\'WINNER_SELECTED\',NOW(),?)');
+            $iq->execute([$gid,$cycleNo,$cycleMonth,$winner['id'],$winner['customer_id'],$scheduleReturn,(int)$_SESSION['uid']]);
+            $pdo->prepare("UPDATE land_saving_monthly_schedule SET status='LOCKED' WHERE group_id=? AND cycle_no=?")->execute([$gid,$cycleNo]);
+            $pdo->prepare("UPDATE land_saving_members SET status='RETURN_PENDING' WHERE id=? AND group_id=?")->execute([$winner['id'],$gid]);
+            $pdo->commit();
+            land_redirect($gid,'Winner selected: Member ' . str_pad((string)$winner['member_no'],2,'0',STR_PAD_LEFT) . '. Return is now pending.');
+        }
+
+        if ($action === 'mark_return_paid') {
+            $gid=(int)($_POST['group_id']??0);$cycleId=(int)($_POST['cycle_id']??0);$ref=trim($_POST['return_reference']??'');$notes=trim($_POST['notes']??'');
+            $pdo->beginTransaction();
+            $q=$pdo->prepare('SELECT c.*,g.branch_id,g.status AS group_status FROM land_saving_cycles c JOIN land_saving_groups g ON g.id=c.group_id WHERE c.id=? AND c.group_id=? FOR UPDATE');$q->execute([$cycleId,$gid]);$cycle=$q->fetch();
+            if(!$cycle || !land_can_branch($cycle['branch_id'])) throw new RuntimeException('Return record access denied.');
+            if($cycle['status']!=='WINNER_SELECTED') throw new RuntimeException('This return is already completed or invalid.');
+            $pdo->prepare("UPDATE land_saving_cycles SET status='RETURN_PAID',return_paid_at=NOW(),return_paid_by=?,return_reference=?,notes=? WHERE id=?")->execute([(int)$_SESSION['uid'],$ref,$notes,$cycleId]);
+            $pdo->prepare("UPDATE land_saving_members SET status='EXITED',exited_at=NOW(),exit_cycle=? WHERE id=? AND group_id=?")->execute([(int)$cycle['cycle_no'],(int)$cycle['winner_member_id'],$gid]);
+            $pdo->prepare("UPDATE land_saving_monthly_schedule SET status='COMPLETED' WHERE group_id=? AND cycle_no=?")->execute([$gid,(int)$cycle['cycle_no']]);
+            $remainingQ=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status='ACTIVE'");$remainingQ->execute([$gid]);$remaining=(int)$remainingQ->fetchColumn();
+            if($remaining===0){$pdo->prepare("UPDATE land_saving_groups SET status='COMPLETED' WHERE id=?")->execute([$gid]);}
+            $pdo->commit();
+            land_redirect($gid,$remaining===0?'Return paid. Group completed.':'Return paid. Winner has exited and is excluded from the next shuffle. Active members remaining: '.$remaining.'.');
+        }
+    } catch (Throwable $e) {
+        if($pdo->inTransaction()) $pdo->rollBack();
+        $msg=$e->getMessage();$msgType='error';
+    }
+}
+
+$branches=[];
+try {
+    if(is_main_admin()) $branches=$pdo->query("SELECT id,branch_name,branch_code FROM branches WHERE active=1 ORDER BY branch_name")->fetchAll();
+    elseif(is_branch_head()) { $ids=assigned_branch_ids(); if($ids){$in=implode(',',array_fill(0,count($ids),'?'));$q=$pdo->prepare("SELECT id,branch_name,branch_code FROM branches WHERE active=1 AND id IN ($in) ORDER BY branch_name");$q->execute($ids);$branches=$q->fetchAll();} }
+    elseif(is_director()) { $ids=director_assigned_branch_ids(); if($ids){$in=implode(',',array_fill(0,count($ids),'?'));$q=$pdo->prepare("SELECT id,branch_name,branch_code FROM branches WHERE active=1 AND id IN ($in) ORDER BY branch_name");$q->execute($ids);$branches=$q->fetchAll();} }
+    else { $q=$pdo->prepare('SELECT id,branch_name,branch_code FROM branches WHERE active=1 AND id=?');$q->execute([current_branch_id()]);$branches=$q->fetchAll(); }
+} catch(Throwable $e) {$branches=[];}
+
+$selectedGid=(int)($_GET['group_id']??0);
+$groups=[];
+if($branches){
+  // Repair duplicate OPEN groups created by the previous amount-based logic.
+  // Land Saving is one scheme per branch, so all approved bill amounts share
+  // the same current OPEN group until it reaches 20 members.
+  foreach($branches as $repairBranch){
+    $repairBid=(int)$repairBranch['id'];
+    try{
+      $pdo->beginTransaction();
+      $oq=$pdo->prepare("SELECT g.*,(SELECT COUNT(*) FROM land_saving_members m WHERE m.group_id=g.id AND m.status<>'REMOVED') AS member_count
+        FROM land_saving_groups g WHERE g.branch_id=? AND g.status='OPEN' ORDER BY g.id ASC FOR UPDATE");
+      $oq->execute([$repairBid]); $openRepair=$oq->fetchAll();
+      $target=null;
+      foreach($openRepair as $cand){
+        $cc=(int)$cand['member_count'];
+        if($cc >= (int)$cand['total_members']){
+          $pdo->prepare("UPDATE land_saving_groups SET status='ACTIVE' WHERE id=?")->execute([(int)$cand['id']]);
+          continue;
+        }
+        if($target===null){
+          $target=$cand;
+          $pdo->prepare("UPDATE land_saving_groups SET variable_contribution=1 WHERE id=?")->execute([(int)$target['id']]);
+          continue;
+        }
+        $memQ=$pdo->prepare("SELECT * FROM land_saving_members WHERE group_id=? AND status<>'REMOVED' ORDER BY member_no,id FOR UPDATE");
+        $memQ->execute([(int)$cand['id']]);
+        foreach($memQ->fetchAll() as $old){
+          $cntQ=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'");
+          $cntQ->execute([(int)$target['id']]); $tc=(int)$cntQ->fetchColumn();
+          if($tc >= (int)$target['total_members']) break;
+          $dupQ=$pdo->prepare("SELECT id FROM land_saving_members WHERE group_id=? AND customer_id=? LIMIT 1");
+          $dupQ->execute([(int)$target['id'],(int)$old['customer_id']]);
+          if($dupQ->fetchColumn()){
+            $pdo->prepare("DELETE FROM land_saving_members WHERE id=?")->execute([(int)$old['id']]);
+            continue;
+          }
+          $nextQ=$pdo->prepare("SELECT COALESCE(MAX(member_no),0)+1 FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'");
+          $nextQ->execute([(int)$target['id']]); $nextNo=(int)$nextQ->fetchColumn();
+          $pdo->prepare("UPDATE land_saving_members SET group_id=?,member_no=? WHERE id=?")->execute([(int)$target['id'],$nextNo,(int)$old['id']]);
+        }
+        $remQ=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'");
+        $remQ->execute([(int)$cand['id']]); $remaining=(int)$remQ->fetchColumn();
+        $histQ=$pdo->prepare("SELECT COUNT(*) FROM land_saving_cycles WHERE group_id=?");
+        $histQ->execute([(int)$cand['id']]); $history=(int)$histQ->fetchColumn();
+        if($remaining===0 && $history===0){
+          $pdo->prepare("DELETE FROM land_saving_monthly_schedule WHERE group_id=?")->execute([(int)$cand['id']]);
+          $pdo->prepare("DELETE FROM land_saving_groups WHERE id=?")->execute([(int)$cand['id']]);
+        }
+      }
+      $pdo->commit();
+    }catch(Throwable $repairErr){ if($pdo->inTransaction())$pdo->rollBack(); }
+  }
+  $allowedIds=array_map('intval',array_column($branches,'id'));
+  $in=implode(',',array_fill(0,count($allowedIds),'?'));
+  $pdo->exec("UPDATE land_saving_groups g SET g.status='OPEN' WHERE g.status='ACTIVE' AND (SELECT COUNT(*) FROM land_saving_members m WHERE m.group_id=g.id AND m.status<>'REMOVED') < 20 AND NOT EXISTS (SELECT 1 FROM land_saving_cycles c WHERE c.group_id=g.id)");
+  $q=$pdo->prepare("SELECT g.*,b.branch_name,b.branch_code,
+    (SELECT COUNT(*) FROM land_saving_members m WHERE m.group_id=g.id AND m.status<>'REMOVED') AS member_count,
+    (SELECT COUNT(*) FROM land_saving_members m WHERE m.group_id=g.id AND m.status='ACTIVE') AS active_count,
+    (SELECT COUNT(*) FROM land_saving_cycles c WHERE c.group_id=g.id AND c.status='RETURN_PAID') AS paid_cycles,
+    (SELECT COUNT(*) FROM land_saving_cycles c WHERE c.group_id=g.id AND c.status='WINNER_SELECTED') AS pending_cycles
+    FROM land_saving_groups g JOIN branches b ON b.id=g.branch_id WHERE g.branch_id IN ($in) ORDER BY g.id DESC");$q->execute($allowedIds);$groups=$q->fetchAll();
+}
+
+$group=null;$members=[];$cycles=[];$customers=[];$pendingCycle=null;$monthlySchedule=[];$openGroups=[];
+if($selectedGid){
+  $q=$pdo->prepare('SELECT g.*,b.branch_name,b.branch_code FROM land_saving_groups g JOIN branches b ON b.id=g.branch_id WHERE g.id=? LIMIT 1');$q->execute([$selectedGid]);$group=$q->fetch();
+  if($group && land_can_branch($group['branch_id'])){
+    // Always count members directly from land_saving_members. Do not use count($members)
+    // from a customer JOIN because a missing/changed customer row could make a real
+    // membership record disappear from the displayed 0/20 count.
+    $q=$pdo->prepare("SELECT m.*,c.customer_name,c.phone,c.customer_code FROM land_saving_members m LEFT JOIN customers c ON c.id=m.customer_id WHERE m.group_id=? AND m.status<>'REMOVED' ORDER BY m.member_no");$q->execute([$selectedGid]);$members=$q->fetchAll();
+    $memberCountQ=$pdo->prepare("SELECT COUNT(*) FROM land_saving_members WHERE group_id=? AND status<>'REMOVED'");
+    $memberCountQ->execute([$selectedGid]);
+    $memberCountNow=(int)$memberCountQ->fetchColumn();
+    // Safety sync: if an older database already has 20 members but the group status
+    // was not updated, lock it immediately so a 21st member cannot be added.
+    if ($memberCountNow >= (int)$group['total_members'] && $group['status'] === 'OPEN') {
+        $pdo->prepare("UPDATE land_saving_groups SET status='ACTIVE' WHERE id=? AND status='OPEN'")->execute([$selectedGid]);
+        $group['status'] = 'ACTIVE';
+    } elseif ($memberCountNow < (int)$group['total_members'] && $group['status'] === 'ACTIVE') {
+        $cq = $pdo->prepare("SELECT COUNT(*) FROM land_saving_cycles WHERE group_id=?");
+        $cq->execute([$selectedGid]);
+        if ((int)$cq->fetchColumn() === 0) {
+            $pdo->prepare("UPDATE land_saving_groups SET status='OPEN' WHERE id=? AND status='ACTIVE'")->execute([$selectedGid]);
+            $group['status'] = 'OPEN';
+        }
+    }
+    $q=$pdo->prepare("SELECT c.*,m.member_no,cu.customer_name,cu.phone,COALESCE(s.contribution_amount,0) AS contribution_amount, COALESCE(s.return_amount,c.return_amount) AS schedule_return FROM land_saving_cycles c JOIN land_saving_members m ON m.id=c.winner_member_id JOIN customers cu ON cu.id=c.winner_customer_id LEFT JOIN land_saving_monthly_schedule s ON s.group_id=c.group_id AND s.cycle_no=c.cycle_no WHERE c.group_id=? ORDER BY c.cycle_no DESC");$q->execute([$selectedGid]);$cycles=$q->fetchAll();
+    $q=$pdo->prepare("SELECT * FROM land_saving_monthly_schedule WHERE group_id=? ORDER BY cycle_no");$q->execute([$selectedGid]);$monthlySchedule=$q->fetchAll();
+    foreach($cycles as $cy){if($cy['status']==='WINNER_SELECTED'){$pendingCycle=$cy;break;}}
+    $q=$pdo->prepare("SELECT c.id,c.customer_name,c.phone,c.customer_code,
+        COALESCE(c.branch_id,
+            (SELECT p0.branch_id FROM payments p0
+             WHERE p0.customer_id=c.id AND p0.branch_id IS NOT NULL
+             ORDER BY p0.paid_at ASC,p0.id ASC LIMIT 1)
+        ) AS resolved_branch_id
+        FROM customers c
+        WHERE (
+            COALESCE(c.branch_id,
+                (SELECT p1.branch_id FROM payments p1
+                 WHERE p1.customer_id=c.id AND p1.branch_id IS NOT NULL
+                 ORDER BY p1.paid_at ASC,p1.id ASC LIMIT 1)
+            )=?
+            OR COALESCE(c.branch_id,
+                (SELECT p2.branch_id FROM payments p2
+                 WHERE p2.customer_id=c.id AND p2.branch_id IS NOT NULL
+                 ORDER BY p2.paid_at ASC,p2.id ASC LIMIT 1)
+            ) IS NULL
+        )
+        ORDER BY c.customer_name");
+    $q->execute([$group['branch_id']]);$customers=$q->fetchAll();
+    // Show only OPEN groups in the member-assignment selector. A full 20/20 group
+    // becomes ACTIVE automatically and is therefore never offered for new members.
+    $oq=$pdo->prepare("SELECT id,group_code,group_name,member_count FROM (
+        SELECT g.id,g.group_code,g.group_name,
+               (SELECT COUNT(*) FROM land_saving_members m WHERE m.group_id=g.id AND m.status<>'REMOVED') AS member_count
+        FROM land_saving_groups g
+        WHERE g.branch_id=? AND g.status='OPEN'
+    ) x WHERE member_count < 20 ORDER BY id DESC");
+    $oq->execute([(int)$group['branch_id']]);$openGroups=$oq->fetchAll();
+  } else {$group=null;$msg='Group not found or you do not have access.';$msgType='error';}
+}
+
+require 'header.php';
+?>
+<style>
+.land-hero{background:linear-gradient(135deg,#0d63d7,#5b21b6);color:#fff;border-radius:20px;padding:28px 30px;margin-bottom:18px;box-shadow:0 12px 30px rgba(30,64,175,.18)}
+.land-hero h1{margin:0 0 8px;font-size:30px}.land-hero p{margin:0;opacity:.92}.land-grid{display:grid;grid-template-columns:340px 1fr;gap:18px}.land-card{background:#fff;border:1px solid #dbe5f2;border-radius:16px;padding:18px;box-shadow:0 7px 20px rgba(15,23,42,.06)}.land-card h2,.land-card h3{margin-top:0}.land-form label{display:block;font-weight:700;margin:12px 0 5px}.land-form input,.land-form select,.land-form textarea{width:100%;box-sizing:border-box;padding:11px 12px;border:1px solid #cbd5e1;border-radius:9px;background:#fff}.land-btn{border:0;border-radius:9px;padding:10px 15px;font-weight:800;cursor:pointer;background:#1268d9;color:#fff}.land-btn.green{background:#129447}.land-btn.orange{background:#e67e00}.land-btn.red{background:#dc2626}.land-btn.gray{background:#475569}.land-btn:disabled{opacity:.5;cursor:not-allowed}.land-note{padding:12px;border-radius:10px;background:#f0f7ff;color:#23446c;margin:10px 0}.land-ok{padding:12px;border-radius:10px;background:#e9f9ef;color:#146c35;margin:10px 0}.land-error{padding:12px;border-radius:10px;background:#feecec;color:#a61b1b;margin:10px 0}.land-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0}.land-stat{padding:15px;border-radius:12px;background:#f8fafc;border:1px solid #e2e8f0}.land-stat b{display:block;font-size:24px;margin-top:5px}.land-schedule-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:4px}.land-month-input{border:1px solid #e2e8f0;background:#f8fafc;border-radius:8px;padding:7px}.land-month-input span{display:block;font-size:11px;font-weight:800;color:#475569;margin-bottom:4px}.land-month-input input{padding:7px 8px!important;font-weight:700}.land-schedule-table{width:100%;border-collapse:collapse}.land-schedule-table th,.land-schedule-table td{padding:8px;border-bottom:1px solid #e5e7eb}.land-schedule-table th{background:#f1f5f9;text-align:left}.land-schedule-table input{max-width:150px;padding:8px;border:1px solid #cbd5e1;border-radius:7px}.land-table{width:100%;border-collapse:collapse}.land-table th,.land-table td{padding:10px;border-bottom:1px solid #e5e7eb;text-align:left;vertical-align:top}.land-table th{background:#f1f5f9}.land-badge{display:inline-block;padding:5px 9px;border-radius:999px;font-size:12px;font-weight:800}.active-b{background:#dcfce7;color:#166534}.pending-b{background:#fef3c7;color:#92400e}.exit-b{background:#e2e8f0;color:#475569}.winner-b{background:#dbeafe;color:#1d4ed8}.land-actions{display:flex;gap:8px;flex-wrap:wrap}.cycle-box{border:1px solid #dbe5f2;border-radius:12px;padding:15px;margin:10px 0;background:#fbfdff}.cycle-box.pending{border-color:#f59e0b;background:#fffaf0}.cycle-box.paid{border-color:#22c55e;background:#f0fdf4}.small{font-size:12px;color:#64748b}.land-select-link{display:inline-block;margin-bottom:6px}.land-scroll{overflow:auto}@media(max-width:900px){.land-grid{grid-template-columns:1fr}.land-stats{grid-template-columns:repeat(2,1fr)}}
+</style>
+
+<div class="land-hero"><h1>Land Saving Scheme</h1><p>20-member monthly shuffle • company-fixed return • winner exit • complete group history</p></div>
+<?php if($msg!==''): ?><div class="<?= $msgType==='error'?'land-error':'land-ok' ?>"><?=e($msg)?></div><?php endif; ?>
+
+<div class="land-grid">
+<section class="land-card">
+<h2>Create Group</h2>
+<form class="land-form" method="post">
+<input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="create_group">
+<label>Group Name</label><input name="group_name" value="Land Group <?=date('Y-m')?>" required>
+<div class="small" style="margin-top:6px">For each branch, each bill amount has its own group series. ₹5,000 bills go only to the ₹5,000 group; ₹10,000 bills go only to the ₹10,000 group, and so on. A new group starts after that amount group reaches 20/20.</div>
+<label>Branch</label><select name="branch_id" required><option value="">Select branch</option><?php foreach($branches as $b): ?><option value="<?=$b['id']?>"><?=e($b['branch_name'].' ('.$b['branch_code'].')')?></option><?php endforeach; ?></select>
+<label>Member Bill Amount / Group Setting (₹)</label>
+<input type="number" name="monthly_contribution" min="1" step="0.01" value="10000" required>
+<div class="small" style="margin-top:6px">Each group is fixed to one bill amount. Allowed amounts: ₹5,000 / ₹10,000 / ₹15,000 / ₹20,000 / ₹25,000. Example: the ₹10,000 group accepts only ₹10,000 Land Saving bills.</div>
+<label>Company Return — Current Month (₹)</label>
+<input type="number" name="current_return_amount" min="0" step="0.01" value="80000" required>
+<div class="small" style="margin-top:6px">Enter only the return amount for the current month. The group amount stays fixed for all 20 members in that amount group.</div>
+<label>Total Members</label><input type="number" value="20" readonly>
+<label>Start Month</label><input type="date" name="start_month" value="<?=date('Y-m-01')?>" required>
+<br><button class="land-btn" type="submit">Create / Open Group</button>
+<div class="land-note" style="margin-top:12px"><b>Automatic mode:</b> Customer membership is added automatically when a Land Saving Scheme bill is saved from <b>New Payment / Bill</b>. The bill amount decides the group. ₹5,000 → ₹5,000 group, ₹10,000 → ₹10,000 group, ₹15,000 → ₹15,000 group, ₹20,000 → ₹20,000 group, ₹25,000 → ₹25,000 group.</div>
+</form>
+<?php $editGid=(int)($_GET['edit_group']??0); $editGroup=null; if($editGid){$eq=$pdo->prepare('SELECT * FROM land_saving_groups WHERE id=? LIMIT 1');$eq->execute([$editGid]);$editGroup=$eq->fetch(); if($editGroup && !land_can_branch($editGroup['branch_id'])) $editGroup=null;} ?>
+<?php if($editGroup && is_main_admin()): ?>
+<hr style="margin:18px 0;border:0;border-top:1px solid #e5e7eb">
+<h3>Edit Group</h3><div class="small">Only empty groups can be edited. Groups with members/history use View / Manage for current-month return updates.</div>
+<form class="land-form" method="post">
+<input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="edit_group"><input type="hidden" name="group_id" value="<?=$editGroup['id']?>">
+<label>Group Name</label><input name="group_name" value="<?=e($editGroup['group_name'])?>" required>
+<label>Branch</label><select name="branch_id" required><?php foreach($branches as $b): ?><option value="<?=$b['id']?>" <?=((int)$b['id']===(int)$editGroup['branch_id']?'selected':'')?>><?=e($b['branch_name'].' ('.$b['branch_code'].')')?></option><?php endforeach; ?></select>
+<label>Member Bill Amount / Group Setting (₹)</label><input type="number" name="monthly_contribution" min="0.01" step="0.01" value="<?=e(number_format((float)$editGroup['monthly_contribution'],2,'.',''))?>" required>
+<label>Current Month Return (₹)</label><input type="number" name="current_return_amount" min="0" step="0.01" value="<?=e(number_format((float)$editGroup['fixed_return_amount'],2,'.',''))?>" required>
+<label>Start Month</label><input type="date" name="start_month" value="<?=e($editGroup['start_month'])?>" required>
+<br><button class="land-btn green" type="submit">Save Group Changes</button> <a class="land-btn gray" href="land_saving.php">Cancel</a>
+</form>
+<?php endif; ?>
+<div class="land-note"><b>Rule:</b> Each amount has a separate group series for each branch. A ₹5,000 bill can never enter a ₹10,000 group. Each amount group becomes ACTIVE only after exactly 20 members are added.</div>
+</section>
+
+<section class="land-card">
+<h2>Groups</h2>
+<div class="land-scroll"><table class="land-table"><tr><th>Group</th><th>Branch</th><th>Member Bill Amount</th><th>Current Return</th><th>Members</th><th>Status</th><th>Action</th></tr>
+<?php if(!$groups): ?><tr><td colspan="7">No Land Saving groups created.</td></tr><?php endif; ?>
+<?php foreach($groups as $g): ?><tr><td><b><?=e($g['group_code'])?></b><br><span class="small"><?=e($g['group_name'])?></span></td><td><?=e($g['branch_name'].' ('.$g['branch_code'].')')?></td><td><?=((float)$g['monthly_contribution']>0 ? money($g['monthly_contribution']) : '—')?></td><td><?=money($g['fixed_return_amount'])?></td><td><?=$g['member_count']?> / <?=e((int)$g['total_members'])?><br><span class="small">Active: <?=$g['active_count']?></span></td><td><span class="land-badge <?=($g['status']==='ACTIVE'?'active-b':($g['status']==='COMPLETED'?'exit-b':'pending-b'))?>"><?=e($g['status'])?></span><?php if($g['pending_cycles']): ?><br><span class="land-badge pending-b">RETURN PENDING</span><?php endif; ?></td><td><div class="land-actions"><a class="land-btn gray land-select-link" href="land_saving.php?group_id=<?=$g['id']?>">View / Manage</a><?php if(is_main_admin() && (int)$g['member_count']===0 && !(int)$g['pending_cycles'] && (int)$g['paid_cycles']===0): ?><a class="land-btn" href="land_saving.php?edit_group=<?=$g['id']?>">Edit</a><form method="post" style="display:inline" onsubmit="return confirm('Delete this empty group permanently?');"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="delete_group"><input type="hidden" name="group_id" value="<?=$g['id']?>"><button class="land-btn red" type="submit">Delete</button></form><?php endif; ?></div></td></tr><?php endforeach; ?></table></div>
+</section>
+</div>
+
+<?php if($group): ?>
+<div class="land-card" style="margin-top:18px">
+<h2><?=e($group['group_code'].' — '.$group['group_name'])?></h2>
+<?php if($group['status']==='OPEN' && $memberCountNow < (int)$group['total_members']): ?>
+
+<?php endif; ?>
+<div class="land-note" style="margin-top:0"><b>Selected Group:</b> <?=e($group['group_name'])?> (<?=e($group['group_code'])?>) — <b><?=$memberCountNow?> / <?=e((int)$group['total_members'])?></b> members saved in this group.</div>
+<div class="land-stats">
+<div class="land-stat">Total Members<b><?=$memberCountNow?> / <?=e((int)$group['total_members'])?></b></div>
+<div class="land-stat">Active Members<b><?=$group['status']==='COMPLETED'?0:count(array_filter($members,fn($m)=>$m['status']==='ACTIVE'))?></b></div>
+<div class="land-stat">Paid Cycles<b><?=count(array_filter($cycles,fn($c)=>$c['status']==='RETURN_PAID'))?></b></div>
+<div class="land-stat">Return Pending<b><?= $pendingCycle ? 1 : 0 ?></b></div>
+</div>
+
+<div class="land-card" style="margin:0 0 18px;background:#fbfdff">
+<h3 style="margin-bottom:8px">Company Return — Current Month Only</h3>
+<?php
+$currentCycleNo = $pendingCycle ? (int)$pendingCycle['cycle_no'] : (count($cycles) + 1);
+if ($currentCycleNo > 20) $currentCycleNo = 20;
+$currentDt = new DateTime($group['start_month']);
+$currentDt->modify('+' . ($currentCycleNo - 1) . ' months');
+$currentSchedule = null;
+foreach ($monthlySchedule as $ss) { if ((int)$ss['cycle_no'] === $currentCycleNo) { $currentSchedule = $ss; break; } }
+$currentReturn = $currentSchedule ? (float)$currentSchedule['return_amount'] : 0;
+$currentLocked = $currentSchedule && $currentSchedule['status'] === 'LOCKED';
+?>
+<div class="land-note"><b>Month <?=$currentCycleNo?> — <?=e($currentDt->format('M Y'))?></b><br>This is an amount-specific Land Saving group. This group accepts <b>₹<?=number_format((float)$group['monthly_contribution'],0)?> bills only</b>. A different bill amount is stored in its own amount group.</div>
+<?php if(!$pendingCycle && $currentCycleNo <= 20 && !$currentLocked): ?>
+<form method="post" class="land-form">
+<input type="hidden" name="csrf" value="<?=e(csrf())?>">
+<input type="hidden" name="action" value="save_schedule">
+<input type="hidden" name="group_id" value="<?=$group['id']?>">
+<label>Company Return for <?=e($currentDt->format('M Y'))?> (₹)</label>
+<input type="number" name="current_return_amount" min="0" step="0.01" value="<?=e(number_format($currentReturn,2,'.',''))?>" required>
+<br><button class="land-btn" type="submit">Update Current Month Return</button>
+</form>
+<?php elseif($pendingCycle): ?>
+<div class="land-note">Return for the current cycle is locked because the winner return is pending. Mark the return as PAID before updating the next month.</div>
+<?php elseif($currentLocked): ?>
+<div class="land-note">This month's return is already locked/processed. The next month's return will be entered after the current cycle is completed.</div>
+<?php endif; ?>
+<div class="small" style="margin-top:10px">Previous months remain in the history below. You do not need to enter all 20 months in advance.</div>
+</div>
+
+<?php if($group['status']==='OPEN' && $memberCountNow < (int)$group['total_members']): ?>
+<div class="land-note" style="background:#ecfdf5;border-color:#86efac;color:#166534">
+<b>Automatic Member Enrollment:</b> Customers are added to this Land Saving group automatically when a Land Saving Scheme bill is successfully saved from <b>New Payment / Bill</b>.
+<br><br>
+Allowed bill amounts: <b>₹5,000, ₹10,000, ₹15,000, ₹20,000 and ₹25,000</b>. The system uses the customer's selected branch <b>and exact bill amount</b>, adds the customer to that amount's current OPEN group, and starts the next group for that same amount after 20 members.
+</div>
+<div class="land-card" style="margin:0 0 18px;background:#fbfdff">
+<h3 style="margin-bottom:8px">Group Customer Details</h3>
+<div class="land-note"><b>Branch:</b> <?=e($group['branch_name']??'')?> &nbsp; | &nbsp; <b>Group:</b> <?=e($group['group_code'])?> &nbsp; | &nbsp; <b>Bill Amount:</b> <?=money($group['monthly_contribution'])?></div>
+<div class="land-scroll"><table class="land-table"><tr><th>No.</th><th>Customer Name</th><th>Phone Number</th><th>Customer Code</th><th>Bill Amount</th><th>Status</th></tr><?php foreach($members as $m): ?><tr><td><b><?=str_pad($m['member_no'],2,'0',STR_PAD_LEFT)?></b></td><td><b><?=e($m['customer_name']??'Customer #'.$m['customer_id'])?></b></td><td><?=e($m['phone']??'')?></td><td><?=e($m['customer_code']??'—')?></td><td><?=money((float)($m['contribution_amount']??$group['monthly_contribution']))?></td><td><span class="land-badge <?=in_array($m['status'],['ACTIVE'],true)?'active-b':(in_array($m['status'],['WINNER','RETURN_PENDING'],true)?'pending-b':'exit-b')?>"><?=e($m['status'])?></span></td></tr><?php endforeach; ?><?php if(!$members): ?><tr><td colspan="6">No customers have been added to this group yet.</td></tr><?php endif; ?></table></div>
+</div>
+<?php else: ?>
+<div class="land-note"><b>Group Full:</b> <?=$memberCountNow?> / <?=e((int)$group['total_members'])?> members. This group is <b>ACTIVE</b>; new members cannot be added to it. Each month, run the shuffle once. The previous month's return must be marked PAID before the next shuffle.</div>
+<div class="land-actions">
+<?php if(is_main_admin() && !$pendingCycle && $group['status']==='ACTIVE'): ?><form method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="run_shuffle"><input type="hidden" name="group_id" value="<?=$group['id']?>"><button class="land-btn orange" type="submit" onclick="return confirm('Run the monthly shuffle now? One ACTIVE member will be selected randomly as the winner.');">🔀 Update Winner List / Run Monthly Shuffle</button></form><?php elseif(!is_main_admin()): ?><div class="land-note"><b>Winner List:</b> Only Main Admin can update/select the monthly winner.</div><?php else: ?><button class="land-btn orange" disabled>🔀 Shuffle Locked — Return Pending</button><?php endif; ?>
+</div>
+<?php endif; ?>
+</div>
+
+<div class="land-card" style="margin-top:18px">
+<h2>Members & Winner History</h2>
+<div class="land-scroll"><table class="land-table"><tr><th>No.</th><th>Customer Name</th><th>Phone Number</th><th>Status</th><th>Exit Cycle</th><th>Exit Date</th></tr><?php foreach($members as $m): ?><tr><td><?=str_pad($m['member_no'],2,'0',STR_PAD_LEFT)?></td><td><b><?=e($m['customer_name'])?></b></td><td><?=e($m['phone'])?></td><td><span class="land-badge <?=in_array($m['status'],['ACTIVE'],true)?'active-b':(in_array($m['status'],['WINNER','RETURN_PENDING'],true)?'pending-b':'exit-b')?>"><?=e($m['status'])?></span></td><td><?=e($m['exit_cycle']??'—')?></td><td><?=e($m['exited_at']??'—')?></td></tr><?php endforeach; ?></table></div>
+</div>
+
+<div class="land-card" style="margin-top:18px">
+<h2>Monthly Shuffle / Return History</h2>
+<?php if(!$cycles): ?><div class="land-note">No monthly shuffle has been run yet. Once 20 members are ACTIVE, click <b>Run Monthly Shuffle</b>.</div><?php endif; ?>
+<?php foreach(array_reverse($cycles) as $c): ?>
+<div class="cycle-box <?= $c['status']==='WINNER_SELECTED'?'pending':'paid' ?>">
+<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap"><div><b>Cycle <?=$c['cycle_no']?> — <?=e(land_month_label($c['cycle_month']))?></b><br>Member Bill Amounts: <b>₹5,000 – ₹25,000</b><br>Winner: <b>Member <?=str_pad($c['member_no'],2,'0',STR_PAD_LEFT)?></b> — <?=e($c['customer_name'])?></div><div><b>Return: <?=money($c['return_amount'])?></b><br><span class="land-badge <?= $c['status']==='WINNER_SELECTED'?'pending-b':'active-b' ?>"><?=e($c['status']==='WINNER_SELECTED'?'RETURN PENDING':'RETURN PAID')?></span></div></div>
+<?php if($c['status']==='WINNER_SELECTED'): ?><hr><form class="land-form" method="post"><input type="hidden" name="csrf" value="<?=e(csrf())?>"><input type="hidden" name="action" value="mark_return_paid"><input type="hidden" name="group_id" value="<?=$group['id']?>"><input type="hidden" name="cycle_id" value="<?=$c['id']?>"><div class="land-grid" style="grid-template-columns:1fr 1fr"><div><label>Return Reference</label><input name="return_reference" placeholder="UTR / transaction reference"></div><div><label>Notes</label><input name="notes" placeholder="Optional notes"></div></div><br><button class="land-btn green" type="submit" onclick="return confirm('Confirm that the company return has been paid? The winner will be marked EXITED and excluded from the next shuffle.');">✓ Mark Return Paid & Exit Winner</button></form><?php else: ?><div class="small" style="margin-top:8px">Paid: <?=e($c['return_paid_at']??'')?><?php if(!empty($c['return_reference'])): ?> • Ref: <?=e($c['return_reference'])?><?php endif; ?></div><?php endif; ?>
+</div>
+<?php endforeach; ?>
+</div>
+<?php endif; ?>
+<?php require 'footer.php'; ?>

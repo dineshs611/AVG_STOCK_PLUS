@@ -1,0 +1,159 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/gold_monthly_helpers.php';
+login_required();
+
+$isAdmin = is_main_admin();
+$isBranchHead = is_branch_head();
+$isDirector = is_director();
+$branchId = current_branch_id();
+$assignedIds = $isBranchHead ? assigned_branch_ids() : ($isDirector ? director_assigned_branch_ids() : []);
+if (($isBranchHead || $isDirector) && !$assignedIds && $branchId > 0) $assignedIds = [$branchId];
+
+$branches = $pdo->query("SELECT id,branch_name,branch_code FROM branches WHERE active=1 ORDER BY branch_name")->fetchAll();
+$selectedBranch = $isAdmin ? (int)($_GET['branch_id'] ?? 0) : 0;
+
+// Monthly Gold Card payments are read from the existing payment records.
+// No OCR/payment validation logic is changed by this page.
+$where = ["LOWER(TRIM(COALESCE(s.scheme_name,''))) LIKE '%monthly gold card%'", "COALESCE(p.payment_status, CASE WHEN p.method='Cash' THEN 'pending' ELSE 'approved' END)='approved'"];
+$params = [];
+if ($isAdmin) {
+    if ($selectedBranch > 0) { $where[] = 'p.branch_id=?'; $params[] = $selectedBranch; }
+} elseif (($isBranchHead || $isDirector) && $assignedIds) {
+    $marks = implode(',', array_fill(0, count($assignedIds), '?'));
+    $where[] = "p.branch_id IN ($marks)";
+    foreach ($assignedIds as $id) $params[] = $id;
+} else {
+    $where[] = 'p.branch_id=?'; $params[] = $branchId;
+}
+
+$sql = "SELECT p.id,p.customer_id,p.branch_id,p.amount,p.bill_date,p.paid_at,
+               c.customer_name,c.customer_code,c.phone,
+               b.branch_name,b.branch_code,s.scheme_name
+        FROM payments p
+        INNER JOIN customers c ON c.id=p.customer_id
+        INNER JOIN schemes s ON s.id=p.scheme_id
+        LEFT JOIN branches b ON b.id=p.branch_id
+        WHERE " . implode(' AND ', $where) . "
+        ORDER BY c.customer_name, COALESCE(p.bill_date,DATE(p.paid_at)), p.id";
+$stmt = $pdo->prepare($sql); $stmt->execute($params); $payments = $stmt->fetchAll();
+
+// Advance-paid Gold Monthly Card months are stored as individual month slots.
+try {
+    $aw=[]; $ap=[];
+    if($isAdmin){ if($selectedBranch>0){$aw[]='g.branch_id=?';$ap[]=$selectedBranch;} }
+    elseif(($isBranchHead||$isDirector)&&$assignedIds){$marks=implode(',',array_fill(0,count($assignedIds),'?'));$aw[]="g.branch_id IN ($marks)";foreach($assignedIds as $id)$ap[]=$id;}
+    else{$aw[]='g.branch_id=?';$ap[]=$branchId;}
+    $aw[]="COALESCE(p.payment_status,'approved')='approved'";
+    $allocSql="SELECT g.payment_id AS id,g.customer_id,g.branch_id,g.amount,g.month_start AS bill_date,NULL AS paid_at,c.customer_name,c.customer_code,c.phone,b.branch_name,b.branch_code,s.scheme_name FROM gold_monthly_payment_months g INNER JOIN payments p ON p.id=g.payment_id INNER JOIN customers c ON c.id=g.customer_id INNER JOIN schemes s ON s.id=g.scheme_id LEFT JOIN branches b ON b.id=g.branch_id WHERE ".implode(' AND ',$aw)." ORDER BY c.customer_name,g.month_start,g.id";
+    $as=$pdo->prepare($allocSql);$as->execute($ap);$allocRows=$as->fetchAll();
+    if($allocRows){$ids=[];foreach($allocRows as $a)$ids[(int)$a['id']]=true;$payments=array_values(array_filter($payments,function($p)use($ids){return !isset($ids[(int)$p['id']]);}));$payments=array_merge($payments,$allocRows);}
+} catch(Throwable $e) {}
+
+function ym_from_row($r) {
+    $d = !empty($r['bill_date']) ? $r['bill_date'] : substr((string)$r['paid_at'], 0, 10);
+    return substr($d,0,7);
+}
+function month_label($ym) {
+    $t = DateTime::createFromFormat('!Y-m-d', $ym . '-01');
+    return $t ? $t->format('M Y') : $ym;
+}
+function month_add($ym, $n) {
+    $t = DateTime::createFromFormat('!Y-m-d', $ym . '-01');
+    if (!$t) return $ym;
+    $t->modify(($n >= 0 ? '+' : '') . $n . ' month');
+    return $t->format('Y-m');
+}
+function month_diff($from, $to) {
+    $a = DateTime::createFromFormat('!Y-m-d', $from . '-01');
+    $b = DateTime::createFromFormat('!Y-m-d', $to . '-01');
+    if (!$a || !$b) return 0;
+    return ((int)$b->format('Y') - (int)$a->format('Y')) * 12 + ((int)$b->format('n') - (int)$a->format('n'));
+}
+
+$groups = [];
+foreach ($payments as $p) {
+    // Keep customer tracking branch-specific so one branch's monthly data never merges into another branch.
+    $key = (int)$p['customer_id'] . ':' . (int)$p['branch_id'];
+    if (!isset($groups[$key])) {
+        $groups[$key] = [
+            'customer_id'=>$key,
+            'customer_name'=>$p['customer_name'],
+            'customer_code'=>$p['customer_code'] ?: customer_display_code($key),
+            'phone'=>$p['phone'],
+            'branch_id'=>(int)$p['branch_id'],
+            'branch_name'=>$p['branch_name'] ?: 'Unknown Branch',
+            'branch_code'=>$p['branch_code'] ?: '',
+            'start_month'=>ym_from_row($p),
+            'months'=>[],
+            'total_paid'=>0.0,
+            'last_payment'=>null,
+        ];
+    }
+    $ym = ym_from_row($p);
+    $groups[$key]['months'][$ym] = ($groups[$key]['months'][$ym] ?? 0) + (float)$p['amount'];
+    $groups[$key]['total_paid'] += (float)$p['amount'];
+    $groups[$key]['last_payment'] = $ym;
+    if ($ym < $groups[$key]['start_month']) $groups[$key]['start_month'] = $ym;
+}
+
+$currentMonth = date('Y-m');
+$rows = [];
+foreach ($groups as $g) {
+    $elapsed = max(0, min(10, month_diff($g['start_month'], $currentMonth)));
+    $paidCount = 0; $elapsedPending = 0; $slots = [];
+    for ($i=0; $i<11; $i++) {
+        $ym = month_add($g['start_month'], $i);
+        $paid = isset($g['months'][$ym]);
+        $isFuture = $i > month_diff($g['start_month'], $currentMonth);
+        if ($paid) $paidCount++;
+        if (!$isFuture && !$paid) $elapsedPending++;
+        $slots[] = ['ym'=>$ym,'label'=>month_label($ym),'paid'=>$paid,'amount'=>$g['months'][$ym] ?? 0,'future'=>$isFuture];
+    }
+    $completed = $paidCount >= 11;
+    $rows[] = $g + [
+        'paid_count'=>$paidCount,
+        'pending_count'=>$elapsedPending,
+        'completed'=>$completed,
+        'slots'=>$slots,
+        'current_index'=>month_diff($g['start_month'], $currentMonth),
+    ];
+}
+usort($rows, fn($a,$b)=>strtolower($a['customer_name']) <=> strtolower($b['customer_name']));
+
+$totalCustomers=count($rows); $completedCount=0; $pendingCount=0; $activeCount=0; $totalCollection=0.0;
+foreach($rows as $r){$completedCount += $r['completed']?1:0; $pendingCount += $r['pending_count']; $activeCount += $r['completed']?0:1; $totalCollection += $r['total_paid'];}
+$title='Gold Monthly Card Tracking';
+require 'header.php';
+?>
+<style>
+.gm-hero{background:linear-gradient(120deg,#0b3a87,#1768cf,#6a28d9);color:#fff;border-radius:16px;padding:22px;margin-bottom:16px}.gm-hero h1{margin:0 0 5px;font-size:25px}.gm-hero p{margin:0;opacity:.9}.gm-filter{display:flex;gap:10px;align-items:end;flex-wrap:wrap}.gm-filter label{min-width:260px}.gm-filter select{width:100%}.gm-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:16px 0}.gm-stat{background:#fff;border:1px solid #dce7f6;border-radius:14px;padding:16px}.gm-stat small{display:block;color:#6b7b92}.gm-stat strong{font-size:24px;display:block;margin-top:5px}.gm-table{overflow:auto}.gm-table table{min-width:1150px}.gm-months{display:flex;gap:5px;flex-wrap:wrap}.gm-month{min-width:72px;border-radius:9px;padding:7px 6px;text-align:center;font-size:11px;font-weight:700;border:1px solid #dbe4ef;background:#f8fafc}.gm-month.paid{background:#dcfce7;border-color:#86efac;color:#166534}.gm-month.pending{background:#fee2e2;border-color:#fca5a5;color:#991b1b}.gm-month.future{background:#f1f5f9;color:#94a3b8}.gm-badge{display:inline-block;padding:5px 9px;border-radius:999px;font-size:11px;font-weight:800}.gm-badge.done{background:#dcfce7;color:#166534}.gm-badge.active{background:#dbeafe;color:#1d4ed8}.gm-badge.pending{background:#fee2e2;color:#991b1b}.gm-detail{margin-top:7px;color:#64748b;font-size:11px}.gm-progress{height:7px;background:#e5e7eb;border-radius:999px;overflow:hidden;margin-top:7px}.gm-progress span{display:block;height:100%;background:#16a34a}.gm-note{color:#64748b;font-size:12px;margin-top:10px}@media(max-width:800px){.gm-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="gm-hero"><h1>Gold Monthly Card – 11 Month Tracking</h1><p>Branch-wise monthly payment tracking. Main Admin can view all branches; branch users can view only their permitted branch data.</p></div>
+<section class="card">
+  <form class="gm-filter" method="get">
+    <?php if($isAdmin): ?><label>Branch<select name="branch_id"><option value="0">All Active Branches – Total Data</option><?php foreach($branches as $b): ?><option value="<?=$b['id']?>" <?=($selectedBranch===(int)$b['id'])?'selected':''?>><?=e($b['branch_name'].' ('.$b['branch_code'].')')?></option><?php endforeach; ?></select></label><button type="submit">View</button><?php else: ?><div><b>Branch:</b> <?=e($_SESSION['branch_name']??'Assigned Branch')?></div><?php endif; ?>
+  </form>
+  <div class="gm-note">Each customer's first Monthly Gold Card payment is treated as Month 1. Every distinct paid calendar month is counted once. A customer becomes <b style="color:#15803d">GREEN / COMPLETED</b> only after all 11 monthly slots are paid.</div>
+</section>
+<div class="gm-stats">
+  <div class="gm-stat"><small>Total Gold Card Customers</small><strong><?=$totalCustomers?></strong></div>
+  <div class="gm-stat"><small>11 Month Completed</small><strong style="color:#15803d"><?=$completedCount?></strong></div>
+  <div class="gm-stat"><small>Active / Pending Customers</small><strong style="color:#b45309"><?=$activeCount?></strong></div>
+  <div class="gm-stat"><small>Total Gold Card Collection</small><strong><?=money($totalCollection)?></strong></div>
+</div>
+<section class="card">
+  <h2>Customer-wise 11 Month Status</h2>
+  <div class="gm-table"><table><thead><tr><th>Customer</th><?php if($isAdmin): ?><th>Branch</th><?php endif; ?><th>Start Month</th><th>Paid</th><th>Pending</th><th>Status</th><th>11 Month Calendar</th></tr></thead><tbody>
+  <?php if(!$rows): ?><tr><td colspan="7">No Monthly Gold Card payments found for this branch/filter.</td></tr><?php endif; ?>
+  <?php foreach($rows as $r): ?>
+  <tr>
+    <td><b><?=e($r['customer_name'])?></b><div class="gm-detail"><?=e($r['customer_code'])?><?= $r['phone']?' • '.e($r['phone']):'' ?></div><div class="gm-progress"><span style="width:<?=min(100,round($r['paid_count']/11*100))?>%"></span></div></td>
+    <?php if($isAdmin): ?><td><?=e($r['branch_name'])?> <small>(<?=e($r['branch_code'])?>)</small></td><?php endif; ?>
+    <td><?=e(month_label($r['start_month']))?></td><td><b><?=$r['paid_count']?> / 11</b></td><td><?=($r['pending_count']>0?'<b style="color:#b91c1c">'.$r['pending_count'].'</b>':'0')?></td>
+    <td><?php if($r['completed']): ?><span class="gm-badge done">🟢 11 MONTHS COMPLETED</span><?php elseif($r['pending_count']>0): ?><span class="gm-badge pending">PENDING <?=$r['pending_count']?> MONTH(S)</span><?php else: ?><span class="gm-badge active">ACTIVE</span><?php endif; ?></td>
+    <td><div class="gm-months"><?php foreach($r['slots'] as $slot): ?><div class="gm-month <?= $slot['paid']?'paid':($slot['future']?'future':'pending') ?>"><div><?=e($slot['label'])?></div><div><?= $slot['paid']?'✓ Paid':($slot['future']?'Future':'✕ Pending') ?></div><?php if($slot['paid']): ?><div><?=money($slot['amount'])?></div><?php endif; ?></div><?php endforeach; ?></div></td>
+  </tr>
+  <?php endforeach; ?></tbody></table></div>
+</section>
+<?php require 'footer.php'; ?>

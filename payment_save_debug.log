@@ -1,0 +1,629 @@
+2026-11-19 15:44:34 | POST handler reached
+2026-11-19 15:44:34 | CSRF validation passed
+2026-11-19 15:44:34 | Request fields parsed
+2026-11-19 15:44:34 | Before collection-person lookup
+2026-11-19 15:44:34 | After collection-person lookup
+2026-11-19 15:44:34 | Collection person resolved: YES | position=SO
+2026-11-19 15:44:34 | Starting form validation
+2026-11-19 15:44:34 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-19 15:44:34 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 15:44:34 | Validation passed; beginning payment verification
+2026-11-19 15:44:34 | Payment verification completed; preparing database save
+2026-11-19 15:44:34 | Starting database transaction
+2026-11-19 15:44:35 | Inserting bill AVG/TPT/001
+2026-11-19 15:44:35 | Bill INSERT completed; committing transaction
+2026-11-19 15:44:35 | TRANSACTION COMMITTED — bill is saved
+2026-11-19 15:45:24 | POST handler reached
+2026-11-19 15:45:24 | CSRF validation passed
+2026-11-19 15:45:24 | Request fields parsed
+2026-11-19 15:45:24 | Before collection-person lookup
+2026-11-19 15:45:24 | After collection-person lookup
+2026-11-19 15:45:24 | Collection person resolved: YES | position=ABM
+2026-11-19 15:45:24 | Starting form validation
+2026-11-19 15:45:24 | Customer branch validation started | customer_id=6 | branch_id=8
+2026-11-19 15:45:24 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 15:45:24 | Validation passed; beginning payment verification
+2026-11-19 15:45:24 | Payment verification completed; preparing database save
+2026-11-19 15:45:24 | Starting database transaction
+2026-11-19 15:45:24 | Inserting bill AVG/TPT/002
+2026-11-19 15:45:24 | Bill INSERT completed; committing transaction
+2026-11-19 15:45:24 | TRANSACTION COMMITTED — bill is saved
+2026-11-19 18:07:26 | POST handler reached
+2026-11-19 18:07:26 | CSRF validation passed
+2026-11-19 18:07:26 | Request fields parsed
+2026-11-19 18:07:26 | Before collection-person lookup
+2026-11-19 18:07:26 | After collection-person lookup
+2026-11-19 18:07:26 | Collection person resolved: YES | position=SO
+2026-11-19 18:07:26 | Starting form validation
+2026-11-19 18:07:26 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-19 18:07:26 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 18:07:26 | Validation passed; beginning payment verification
+2026-11-19 18:07:26 | Payment verification completed; preparing database save
+2026-11-19 18:07:26 | Starting database transaction
+2026-11-19 18:07:26 | Inserting bill AVG/TPT/001
+2026-11-19 18:07:26 | Bill INSERT completed; committing transaction
+2026-11-19 18:07:26 | TRANSACTION COMMITTED — bill is saved
+2026-11-19 18:09:29 | POST handler reached
+2026-11-19 18:09:29 | CSRF validation passed
+2026-11-19 18:09:29 | Request fields parsed
+2026-11-19 18:09:29 | Before collection-person lookup
+2026-11-19 18:09:29 | After collection-person lookup
+2026-11-19 18:09:29 | Collection person resolved: YES | position=ABM
+2026-11-19 18:09:29 | Starting form validation
+2026-11-19 18:09:29 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-19 18:09:29 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 18:09:29 | Validation passed; beginning payment verification
+2026-11-19 18:09:29 | Payment verification completed; preparing database save
+2026-11-19 18:09:29 | Starting database transaction
+2026-11-19 18:09:29 | Inserting bill AVG/TPT/002
+2026-11-19 18:09:29 | Bill INSERT completed; committing transaction
+2026-11-19 18:09:29 | TRANSACTION COMMITTED — bill is saved
+2026-11-19 18:12:10 | POST handler reached
+2026-11-19 18:12:10 | CSRF validation passed
+2026-11-19 18:12:10 | Request fields parsed
+2026-11-19 18:12:10 | Before collection-person lookup
+2026-11-19 18:12:10 | After collection-person lookup
+2026-11-19 18:12:10 | Collection person resolved: YES | position=Director
+2026-11-19 18:12:10 | Starting form validation
+2026-11-19 18:12:10 | Customer branch validation started | customer_id=5 | branch_id=8
+2026-11-19 18:12:10 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 18:12:10 | Validation passed; beginning payment verification
+2026-11-19 18:12:10 | Payment verification completed; preparing database save
+2026-11-19 18:12:10 | Starting database transaction
+2026-11-19 18:12:10 | Inserting bill AVG/TPT/002
+2026-11-19 18:12:10 | Bill INSERT completed; committing transaction
+2026-11-19 18:12:10 | TRANSACTION COMMITTED — bill is saved
+2026-11-19 18:12:59 | POST handler reached
+2026-11-19 18:12:59 | CSRF validation passed
+2026-11-19 18:12:59 | Request fields parsed
+2026-11-19 18:12:59 | Before collection-person lookup
+2026-11-19 18:12:59 | After collection-person lookup
+2026-11-19 18:12:59 | Collection person resolved: YES | position=ABM
+2026-11-19 18:12:59 | Starting form validation
+2026-11-19 18:12:59 | Customer branch validation started | customer_id=6 | branch_id=8
+2026-11-19 18:12:59 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 18:12:59 | Validation passed; beginning payment verification
+2026-11-19 18:12:59 | UPI/Bank validation started (OCR may take time)
+2026-11-19 18:13:00 | SAVE ERROR: Transaction ID / UTR does not match the uploaded proof. Please check the value and upload the correct receipt.
+2026-11-19 18:16:52 | POST handler reached
+2026-11-19 18:16:52 | CSRF validation passed
+2026-11-19 18:16:52 | Request fields parsed
+2026-11-19 18:16:52 | Before collection-person lookup
+2026-11-19 18:16:52 | After collection-person lookup
+2026-11-19 18:16:52 | Collection person resolved: YES | position=ABM
+2026-11-19 18:16:52 | Starting form validation
+2026-11-19 18:16:52 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-19 18:16:52 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 18:16:52 | Validation passed; beginning payment verification
+2026-11-19 18:16:52 | Payment verification completed; preparing database save
+2026-11-19 18:16:52 | Starting database transaction
+2026-11-19 18:16:52 | Inserting bill AVG/TPT/001
+2026-11-19 18:16:52 | Bill INSERT completed; committing transaction
+2026-11-19 18:16:52 | TRANSACTION COMMITTED — bill is saved
+2026-11-19 18:19:13 | POST handler reached
+2026-11-19 18:19:13 | CSRF validation passed
+2026-11-19 18:19:13 | Request fields parsed
+2026-11-19 18:19:13 | Before collection-person lookup
+2026-11-19 18:19:13 | After collection-person lookup
+2026-11-19 18:19:13 | Collection person resolved: YES | position=SO
+2026-11-19 18:19:13 | Starting form validation
+2026-11-19 18:19:13 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-19 18:19:13 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-19 18:19:13 | Validation passed; beginning payment verification
+2026-11-19 18:19:13 | Payment verification completed; preparing database save
+2026-11-19 18:19:13 | Starting database transaction
+2026-11-19 18:19:13 | Inserting bill AVG/TPT/002
+2026-11-19 18:19:13 | Bill INSERT completed; committing transaction
+2026-11-19 18:19:13 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 01:57:31 | POST handler reached
+2026-11-20 01:57:31 | CSRF validation passed
+2026-11-20 01:57:31 | Request fields parsed
+2026-11-20 01:57:31 | Before collection-person lookup
+2026-11-20 01:57:31 | After collection-person lookup
+2026-11-20 01:57:31 | Collection person resolved: YES | position=ABM
+2026-11-20 01:57:31 | Starting form validation
+2026-11-20 01:57:31 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 01:57:31 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 01:57:31 | Validation passed; beginning payment verification
+2026-11-20 01:57:31 | Payment verification completed; preparing database save
+2026-11-20 01:57:31 | Starting database transaction
+2026-11-20 01:57:31 | Inserting bill AVG/TPT/001
+2026-11-20 01:57:31 | Bill INSERT completed; committing transaction
+2026-11-20 01:57:31 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:08:52 | POST handler reached
+2026-11-20 02:08:52 | CSRF validation passed
+2026-11-20 02:08:52 | Request fields parsed
+2026-11-20 02:08:52 | Before collection-person lookup
+2026-11-20 02:08:52 | After collection-person lookup
+2026-11-20 02:08:52 | Collection person resolved: YES | position=SO
+2026-11-20 02:08:52 | Starting form validation
+2026-11-20 02:08:52 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 02:08:52 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:08:52 | Validation passed; beginning payment verification
+2026-11-20 02:08:52 | Payment verification completed; preparing database save
+2026-11-20 02:08:52 | Starting database transaction
+2026-11-20 02:08:52 | Inserting bill AVG/TPT/001
+2026-11-20 02:08:52 | Bill INSERT completed; committing transaction
+2026-11-20 02:08:52 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:15:52 | POST handler reached
+2026-11-20 02:15:52 | CSRF validation passed
+2026-11-20 02:15:52 | Request fields parsed
+2026-11-20 02:15:52 | Before collection-person lookup
+2026-11-20 02:15:52 | After collection-person lookup
+2026-11-20 02:15:52 | Collection person resolved: YES | position=ABM
+2026-11-20 02:15:52 | Starting form validation
+2026-11-20 02:15:52 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 02:15:52 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:15:52 | Validation passed; beginning payment verification
+2026-11-20 02:15:52 | Payment verification completed; preparing database save
+2026-11-20 02:15:52 | Starting database transaction
+2026-11-20 02:15:52 | Inserting bill AVG/TPT/002
+2026-11-20 02:15:52 | Bill INSERT completed; committing transaction
+2026-11-20 02:15:52 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:17:28 | POST handler reached
+2026-11-20 02:17:28 | CSRF validation passed
+2026-11-20 02:17:28 | Request fields parsed
+2026-11-20 02:17:28 | Before collection-person lookup
+2026-11-20 02:17:28 | After collection-person lookup
+2026-11-20 02:17:28 | Collection person resolved: YES | position=ABM
+2026-11-20 02:17:28 | Starting form validation
+2026-11-20 02:17:28 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 02:17:28 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:17:28 | Validation passed; beginning payment verification
+2026-11-20 02:17:28 | Payment verification completed; preparing database save
+2026-11-20 02:17:28 | Starting database transaction
+2026-11-20 02:17:28 | Inserting bill AVG/TPT/003
+2026-11-20 02:17:28 | Bill INSERT completed; committing transaction
+2026-11-20 02:17:28 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:21:37 | POST handler reached
+2026-11-20 02:21:37 | CSRF validation passed
+2026-11-20 02:21:37 | Request fields parsed
+2026-11-20 02:21:37 | Before collection-person lookup
+2026-11-20 02:21:37 | After collection-person lookup
+2026-11-20 02:21:37 | Collection person resolved: YES | position=SO
+2026-11-20 02:21:37 | Starting form validation
+2026-11-20 02:21:37 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-20 02:21:37 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:21:37 | Validation passed; beginning payment verification
+2026-11-20 02:21:37 | Payment verification completed; preparing database save
+2026-11-20 02:21:37 | Starting database transaction
+2026-11-20 02:21:37 | Inserting bill AVG/TPT/001
+2026-11-20 02:21:37 | Bill INSERT completed; committing transaction
+2026-11-20 02:21:37 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:22:31 | POST handler reached
+2026-11-20 02:22:31 | CSRF validation passed
+2026-11-20 02:22:31 | Request fields parsed
+2026-11-20 02:22:31 | Before collection-person lookup
+2026-11-20 02:22:31 | After collection-person lookup
+2026-11-20 02:22:31 | Collection person resolved: YES | position=SO
+2026-11-20 02:22:31 | Starting form validation
+2026-11-20 02:22:31 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-20 02:22:31 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:22:31 | Validation passed; beginning payment verification
+2026-11-20 02:22:31 | Payment verification completed; preparing database save
+2026-11-20 02:22:31 | Starting database transaction
+2026-11-20 02:22:31 | Inserting bill AVG/TPT/002
+2026-11-20 02:22:31 | Bill INSERT completed; committing transaction
+2026-11-20 02:22:31 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:23:47 | POST handler reached
+2026-11-20 02:23:47 | CSRF validation passed
+2026-11-20 02:23:47 | Request fields parsed
+2026-11-20 02:23:47 | Before collection-person lookup
+2026-11-20 02:23:47 | After collection-person lookup
+2026-11-20 02:23:47 | Collection person resolved: YES | position=ABM
+2026-11-20 02:23:47 | Starting form validation
+2026-11-20 02:23:47 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-20 02:23:47 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:23:47 | Validation passed; beginning payment verification
+2026-11-20 02:23:47 | Payment verification completed; preparing database save
+2026-11-20 02:23:47 | Starting database transaction
+2026-11-20 02:23:47 | Inserting bill AVG/TPT/001
+2026-11-20 02:23:47 | Bill INSERT completed; committing transaction
+2026-11-20 02:23:47 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:30:13 | POST handler reached
+2026-11-20 02:30:13 | CSRF validation passed
+2026-11-20 02:30:13 | Request fields parsed
+2026-11-20 02:30:13 | Before collection-person lookup
+2026-11-20 02:30:13 | After collection-person lookup
+2026-11-20 02:30:13 | Collection person resolved: YES | position=ABM
+2026-11-20 02:30:13 | Starting form validation
+2026-11-20 02:34:11 | POST handler reached
+2026-11-20 02:34:11 | CSRF validation passed
+2026-11-20 02:34:11 | Request fields parsed
+2026-11-20 02:34:11 | Before collection-person lookup
+2026-11-20 02:34:11 | After collection-person lookup
+2026-11-20 02:34:11 | Collection person resolved: YES | position=ABM
+2026-11-20 02:34:11 | Starting form validation
+2026-11-20 02:34:11 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 02:34:11 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:34:11 | Validation passed; beginning payment verification
+2026-11-20 02:34:11 | Payment verification completed; preparing database save
+2026-11-20 02:34:11 | Starting database transaction
+2026-11-20 02:34:11 | Inserting bill AVG/TPT/002
+2026-11-20 02:34:11 | Bill INSERT completed; committing transaction
+2026-11-20 02:34:11 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:37:21 | POST handler reached
+2026-11-20 02:37:21 | CSRF validation passed
+2026-11-20 02:37:21 | Request fields parsed
+2026-11-20 02:37:21 | Before collection-person lookup
+2026-11-20 02:37:21 | After collection-person lookup
+2026-11-20 02:37:21 | Collection person resolved: YES | position=ABM
+2026-11-20 02:37:21 | Starting form validation
+2026-11-20 02:37:21 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 02:37:21 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:37:21 | Validation passed; beginning payment verification
+2026-11-20 02:37:21 | Payment verification completed; preparing database save
+2026-11-20 02:37:21 | Starting database transaction
+2026-11-20 02:37:21 | Inserting bill AVG/TPT/001
+2026-11-20 02:37:21 | Bill INSERT completed; committing transaction
+2026-11-20 02:37:21 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:38:44 | POST handler reached
+2026-11-20 02:38:44 | CSRF validation passed
+2026-11-20 02:38:44 | Request fields parsed
+2026-11-20 02:38:44 | Before collection-person lookup
+2026-11-20 02:38:44 | After collection-person lookup
+2026-11-20 02:38:44 | Collection person resolved: YES | position=Director
+2026-11-20 02:38:44 | Starting form validation
+2026-11-20 02:38:44 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-20 02:38:44 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:38:44 | Validation passed; beginning payment verification
+2026-11-20 02:38:44 | Payment verification completed; preparing database save
+2026-11-20 02:38:44 | Starting database transaction
+2026-11-20 02:38:44 | Inserting bill AVG/TPT/002
+2026-11-20 02:38:44 | Bill INSERT completed; committing transaction
+2026-11-20 02:38:44 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:40:59 | POST handler reached
+2026-11-20 02:40:59 | CSRF validation passed
+2026-11-20 02:40:59 | Request fields parsed
+2026-11-20 02:40:59 | Before collection-person lookup
+2026-11-20 02:40:59 | After collection-person lookup
+2026-11-20 02:40:59 | Collection person resolved: YES | position=ABM
+2026-11-20 02:40:59 | Starting form validation
+2026-11-20 02:40:59 | Customer branch validation started | customer_id=5 | branch_id=8
+2026-11-20 02:40:59 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:40:59 | Validation passed; beginning payment verification
+2026-11-20 02:40:59 | Payment verification completed; preparing database save
+2026-11-20 02:40:59 | Starting database transaction
+2026-11-20 02:40:59 | Inserting bill AVG/TPT/003
+2026-11-20 02:40:59 | Bill INSERT completed; committing transaction
+2026-11-20 02:40:59 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 02:51:31 | POST handler reached
+2026-11-20 02:51:31 | CSRF validation passed
+2026-11-20 02:51:31 | Request fields parsed
+2026-11-20 02:51:31 | Before collection-person lookup
+2026-11-20 02:51:31 | After collection-person lookup
+2026-11-20 02:51:31 | Collection person resolved: YES | position=SO
+2026-11-20 02:51:31 | Starting form validation
+2026-11-20 02:51:31 | Customer branch validation started | customer_id=5 | branch_id=8
+2026-11-20 02:51:31 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 02:51:31 | Validation passed; beginning payment verification
+2026-11-20 02:51:31 | Payment verification completed; preparing database save
+2026-11-20 02:51:31 | Starting database transaction
+2026-11-20 02:51:31 | Inserting bill AVG/TPT/003
+2026-11-20 02:51:31 | Bill INSERT completed; committing transaction
+2026-11-20 02:51:31 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 03:13:06 | POST handler reached
+2026-11-20 03:13:06 | CSRF validation passed
+2026-11-20 03:13:06 | Request fields parsed
+2026-11-20 03:13:06 | Before collection-person lookup
+2026-11-20 03:13:06 | After collection-person lookup
+2026-11-20 03:13:06 | Collection person resolved: YES | position=ABM
+2026-11-20 03:13:06 | Starting form validation
+2026-11-20 03:13:06 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 03:13:06 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 03:13:06 | Validation passed; beginning payment verification
+2026-11-20 03:13:06 | Payment verification completed; preparing database save
+2026-11-20 03:13:06 | Starting database transaction
+2026-11-20 03:13:06 | Inserting bill AVG/TPT/003
+2026-11-20 03:13:06 | Bill INSERT completed; committing transaction
+2026-11-20 03:13:06 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 03:19:51 | POST handler reached
+2026-11-20 03:19:51 | CSRF validation passed
+2026-11-20 03:19:51 | Request fields parsed
+2026-11-20 03:19:51 | Before collection-person lookup
+2026-11-20 03:19:51 | After collection-person lookup
+2026-11-20 03:19:51 | Collection person resolved: YES | position=ABM
+2026-11-20 03:19:51 | Starting form validation
+2026-11-20 03:19:51 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 03:19:51 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 03:19:51 | Validation passed; beginning payment verification
+2026-11-20 03:19:51 | Payment verification completed; preparing database save
+2026-11-20 03:19:51 | Starting database transaction
+2026-11-20 03:19:51 | Inserting bill AVG/TPT/001
+2026-11-20 03:19:51 | Bill INSERT completed; committing transaction
+2026-11-20 03:19:51 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 03:20:12 | POST handler reached
+2026-11-20 03:20:12 | CSRF validation passed
+2026-11-20 03:20:12 | Request fields parsed
+2026-11-20 03:20:12 | Before collection-person lookup
+2026-11-20 03:20:12 | After collection-person lookup
+2026-11-20 03:20:12 | Collection person resolved: YES | position=ABM
+2026-11-20 03:20:12 | Starting form validation
+2026-11-20 03:20:12 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 03:20:12 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 03:20:12 | Validation passed; beginning payment verification
+2026-11-20 03:20:12 | Payment verification completed; preparing database save
+2026-11-20 03:20:12 | Starting database transaction
+2026-11-20 03:20:12 | Inserting bill AVG/TPT/002
+2026-11-20 03:20:12 | Bill INSERT completed; committing transaction
+2026-11-20 03:20:12 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 03:25:21 | POST handler reached
+2026-11-20 03:25:21 | CSRF validation passed
+2026-11-20 03:25:21 | Request fields parsed
+2026-11-20 03:25:21 | Before collection-person lookup
+2026-11-20 03:25:21 | After collection-person lookup
+2026-11-20 03:25:21 | Collection person resolved: YES | position=ABM
+2026-11-20 03:25:21 | Starting form validation
+2026-11-20 03:25:21 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 03:25:21 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 03:25:21 | Validation passed; beginning payment verification
+2026-11-20 03:25:21 | Payment verification completed; preparing database save
+2026-11-20 03:25:21 | Starting database transaction
+2026-11-20 03:25:21 | Inserting bill AVG/TPT/001
+2026-11-20 03:25:21 | Bill INSERT completed; committing transaction
+2026-11-20 03:25:21 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 03:25:43 | POST handler reached
+2026-11-20 03:25:43 | CSRF validation passed
+2026-11-20 03:25:43 | Request fields parsed
+2026-11-20 03:25:43 | Before collection-person lookup
+2026-11-20 03:25:43 | After collection-person lookup
+2026-11-20 03:25:43 | Collection person resolved: YES | position=SO
+2026-11-20 03:25:43 | Starting form validation
+2026-11-20 03:25:43 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-20 03:25:43 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 03:25:43 | Validation passed; beginning payment verification
+2026-11-20 03:25:43 | Payment verification completed; preparing database save
+2026-11-20 03:25:43 | Starting database transaction
+2026-11-20 03:25:43 | Inserting bill AVG/TPT/002
+2026-11-20 03:25:43 | Bill INSERT completed; committing transaction
+2026-11-20 03:25:43 | TRANSACTION COMMITTED — bill is saved
+2026-11-20 16:38:39 | POST handler reached
+2026-11-20 16:38:39 | CSRF validation passed
+2026-11-20 16:38:39 | Request fields parsed
+2026-11-20 16:38:39 | Before collection-person lookup
+2026-11-20 16:38:39 | After collection-person lookup
+2026-11-20 16:38:39 | Collection person resolved: YES | position=SO
+2026-11-20 16:38:39 | Starting form validation
+2026-11-20 16:38:39 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-20 16:38:39 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-20 16:38:39 | Validation passed; beginning payment verification
+2026-11-20 16:38:39 | Payment verification completed; preparing database save
+2026-11-20 16:38:39 | Starting database transaction
+2026-11-20 16:38:39 | Inserting bill AVG/TPT/001
+2026-11-20 16:38:39 | Bill INSERT completed; committing transaction
+2026-11-20 16:38:39 | TRANSACTION COMMITTED — bill is saved
+2026-11-24 05:43:09 | POST handler reached
+2026-11-24 05:43:09 | CSRF validation passed
+2026-11-24 05:43:09 | Request fields parsed
+2026-11-24 05:43:09 | Before collection-person lookup
+2026-11-24 05:43:09 | After collection-person lookup
+2026-11-24 05:43:09 | Collection person resolved: YES | position=SO
+2026-11-24 05:43:09 | Starting form validation
+2026-11-24 05:43:09 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-24 05:43:09 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-24 05:43:09 | Validation passed; beginning payment verification
+2026-11-24 05:43:09 | Payment verification completed; preparing database save
+2026-11-24 05:43:09 | Starting database transaction
+2026-11-24 05:43:09 | Inserting bill AVG/TPT/001
+2026-11-24 05:43:09 | Bill INSERT completed; committing transaction
+2026-11-24 05:43:09 | TRANSACTION COMMITTED — bill is saved
+2026-11-24 05:43:53 | POST handler reached
+2026-11-24 05:43:53 | CSRF validation passed
+2026-11-24 05:43:53 | Request fields parsed
+2026-11-24 05:43:53 | Before collection-person lookup
+2026-11-24 05:43:53 | After collection-person lookup
+2026-11-24 05:43:53 | Collection person resolved: YES | position=Director
+2026-11-24 05:43:53 | Starting form validation
+2026-11-24 05:43:53 | Customer branch validation started | customer_id=5 | branch_id=8
+2026-11-24 05:43:53 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-24 05:43:53 | Validation passed; beginning payment verification
+2026-11-24 05:43:53 | Payment verification completed; preparing database save
+2026-11-24 05:43:53 | Starting database transaction
+2026-11-24 05:43:53 | Inserting bill AVG/TPT/002
+2026-11-24 05:43:53 | Bill INSERT completed; committing transaction
+2026-11-24 05:43:53 | TRANSACTION COMMITTED — bill is saved
+2026-11-24 13:55:42 | POST handler reached
+2026-11-24 13:55:42 | CSRF validation passed
+2026-11-24 13:55:42 | Request fields parsed
+2026-11-24 13:55:42 | Before collection-person lookup
+2026-11-24 13:55:42 | After collection-person lookup
+2026-11-24 13:55:42 | Collection person resolved: YES | position=SO
+2026-11-24 13:55:42 | Starting form validation
+2026-11-24 13:55:42 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-24 13:55:42 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-24 13:55:42 | Validation passed; beginning payment verification
+2026-11-24 13:55:42 | Payment verification completed; preparing database save
+2026-11-24 13:55:42 | Starting database transaction
+2026-11-24 13:55:42 | Inserting bill AVG/TPT/003
+2026-11-24 13:55:42 | Bill INSERT completed; committing transaction
+2026-11-24 13:55:42 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 07:58:52 | POST handler reached
+2026-11-25 07:58:52 | CSRF validation passed
+2026-11-25 07:58:52 | Request fields parsed
+2026-11-25 07:58:52 | Before collection-person lookup
+2026-11-25 07:58:52 | After collection-person lookup
+2026-11-25 07:58:52 | Collection person resolved: YES | position=SO
+2026-11-25 07:58:52 | Starting form validation
+2026-11-25 07:58:52 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-25 07:58:52 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 07:58:52 | Validation passed; beginning payment verification
+2026-11-25 07:58:52 | Payment verification completed; preparing database save
+2026-11-25 07:58:52 | Starting database transaction
+2026-11-25 07:58:52 | Inserting bill AVG/TPT/003
+2026-11-25 07:58:52 | Bill INSERT completed; committing transaction
+2026-11-25 07:58:52 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 08:02:15 | POST handler reached
+2026-11-25 08:02:15 | CSRF validation passed
+2026-11-25 08:02:15 | Request fields parsed
+2026-11-25 08:02:15 | Before collection-person lookup
+2026-11-25 08:02:15 | After collection-person lookup
+2026-11-25 08:02:15 | Collection person resolved: YES | position=SO
+2026-11-25 08:02:15 | Starting form validation
+2026-11-25 08:02:15 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-25 08:02:15 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 08:02:15 | Validation passed; beginning payment verification
+2026-11-25 08:02:15 | Payment verification completed; preparing database save
+2026-11-25 08:02:15 | Starting database transaction
+2026-11-25 08:02:15 | Inserting bill AVG/TPT/004
+2026-11-25 08:02:15 | Bill INSERT completed; committing transaction
+2026-11-25 08:02:15 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 08:12:03 | POST handler reached
+2026-11-25 08:12:03 | CSRF validation passed
+2026-11-25 08:12:03 | Request fields parsed
+2026-11-25 08:12:03 | Before collection-person lookup
+2026-11-25 08:12:03 | After collection-person lookup
+2026-11-25 08:12:03 | Collection person resolved: YES | position=SO
+2026-11-25 08:12:03 | Starting form validation
+2026-11-25 08:12:03 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-25 08:12:03 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 08:12:03 | Validation passed; beginning payment verification
+2026-11-25 08:12:03 | Payment verification completed; preparing database save
+2026-11-25 08:12:03 | Starting database transaction
+2026-11-25 08:12:03 | Inserting bill AVG/TPT/003
+2026-11-25 08:12:03 | Bill INSERT completed; committing transaction
+2026-11-25 08:12:03 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 08:14:48 | POST handler reached
+2026-11-25 08:14:48 | CSRF validation passed
+2026-11-25 08:14:48 | Request fields parsed
+2026-11-25 08:14:48 | Before collection-person lookup
+2026-11-25 08:14:48 | After collection-person lookup
+2026-11-25 08:14:48 | Collection person resolved: YES | position=SO
+2026-11-25 08:14:48 | Starting form validation
+2026-11-25 08:14:48 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-25 08:14:48 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 08:14:48 | Validation passed; beginning payment verification
+2026-11-25 08:14:48 | Payment verification completed; preparing database save
+2026-11-25 08:14:48 | Starting database transaction
+2026-11-25 08:14:48 | Inserting bill AVG/TPT/004
+2026-11-25 08:14:48 | Bill INSERT completed; committing transaction
+2026-11-25 08:14:48 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 08:20:20 | POST handler reached
+2026-11-25 08:20:20 | CSRF validation passed
+2026-11-25 08:20:20 | Request fields parsed
+2026-11-25 08:20:20 | Before collection-person lookup
+2026-11-25 08:20:20 | After collection-person lookup
+2026-11-25 08:20:20 | Collection person resolved: YES | position=ABM
+2026-11-25 08:20:20 | Starting form validation
+2026-11-25 08:20:20 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-25 08:20:20 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 08:20:20 | Validation passed; beginning payment verification
+2026-11-25 08:20:20 | Payment verification completed; preparing database save
+2026-11-25 08:20:20 | Starting database transaction
+2026-11-25 08:20:20 | Inserting bill AVG/TPT/005
+2026-11-25 08:20:20 | Bill INSERT completed; committing transaction
+2026-11-25 08:20:20 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 08:41:46 | POST handler reached
+2026-11-25 08:41:46 | CSRF validation passed
+2026-11-25 08:41:46 | Request fields parsed
+2026-11-25 08:41:46 | Before collection-person lookup
+2026-11-25 08:41:46 | After collection-person lookup
+2026-11-25 08:41:46 | Collection person resolved: YES | position=SO
+2026-11-25 08:41:46 | Starting form validation
+2026-11-25 08:41:46 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-25 08:41:46 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 08:41:46 | Validation passed; beginning payment verification
+2026-11-25 08:41:46 | Payment verification completed; preparing database save
+2026-11-25 08:41:46 | Starting database transaction
+2026-11-25 08:41:46 | Inserting bill AVG/TPT/003
+2026-11-25 08:41:46 | Bill INSERT completed; committing transaction
+2026-11-25 08:41:46 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 08:43:43 | POST handler reached
+2026-11-25 08:43:43 | CSRF validation passed
+2026-11-25 08:43:43 | Request fields parsed
+2026-11-25 08:43:43 | Before collection-person lookup
+2026-11-25 08:43:43 | After collection-person lookup
+2026-11-25 08:43:43 | Collection person resolved: YES | position=Director
+2026-11-25 08:43:43 | Starting form validation
+2026-11-25 08:43:43 | Customer branch validation started | customer_id=4 | branch_id=8
+2026-11-25 08:43:43 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 08:43:43 | Validation passed; beginning payment verification
+2026-11-25 08:43:43 | Payment verification completed; preparing database save
+2026-11-25 08:43:43 | Starting database transaction
+2026-11-25 08:43:43 | Inserting bill AVG/TPT/004
+2026-11-25 08:43:43 | Bill INSERT completed; committing transaction
+2026-11-25 08:43:43 | TRANSACTION COMMITTED — bill is saved
+2026-11-25 13:41:48 | POST handler reached
+2026-11-25 13:41:48 | CSRF validation passed
+2026-11-25 13:41:48 | Request fields parsed
+2026-11-25 13:41:48 | Before collection-person lookup
+2026-11-25 13:41:48 | After collection-person lookup
+2026-11-25 13:41:48 | Collection person resolved: YES | position=Director
+2026-11-25 13:41:48 | Starting form validation
+2026-11-25 13:41:48 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-11-25 13:41:48 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-11-25 13:41:48 | Validation passed; beginning payment verification
+2026-11-25 13:41:48 | Payment verification completed; preparing database save
+2026-11-25 13:41:48 | Starting database transaction
+2026-11-25 13:41:48 | Inserting bill AVG/TPT/005
+2026-11-25 13:41:48 | Bill INSERT completed; committing transaction
+2026-11-25 13:41:48 | TRANSACTION COMMITTED — bill is saved
+2026-12-07 13:57:08 | POST handler reached
+2026-12-07 13:57:08 | CSRF validation passed
+2026-12-07 13:57:08 | Request fields parsed
+2026-12-07 13:57:08 | Before collection-person lookup
+2026-12-07 13:57:08 | After collection-person lookup
+2026-12-07 13:57:08 | Collection person resolved: YES | position=SO
+2026-12-07 13:57:08 | Starting form validation
+2026-12-07 13:57:08 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-12-07 13:57:08 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-12-07 13:57:08 | Validation passed; beginning payment verification
+2026-12-07 13:57:08 | Payment verification completed; preparing database save
+2026-12-07 13:57:08 | Starting database transaction
+2026-12-07 13:57:08 | Inserting bill AVG/TPT/001
+2026-12-07 13:57:08 | Bill INSERT completed; committing transaction
+2026-12-07 13:57:08 | TRANSACTION COMMITTED — bill is saved
+2026-12-12 11:53:19 | POST handler reached
+2026-12-12 11:53:19 | CSRF validation passed
+2026-12-12 11:53:19 | Request fields parsed
+2026-12-12 11:53:19 | Before collection-person lookup
+2026-12-12 11:53:19 | After collection-person lookup
+2026-12-12 11:53:19 | Collection person resolved: YES | position=ABM
+2026-12-12 11:53:19 | Starting form validation
+2026-12-12 11:53:19 | Customer branch validation started | customer_id=3 | branch_id=8
+2026-12-12 11:53:19 | Customer branch validation completed | resolved_branch=8 | error=NO
+2026-12-12 11:53:19 | Validation passed; beginning payment verification
+2026-12-12 11:53:19 | Payment verification completed; preparing database save
+2026-12-12 11:53:19 | Starting database transaction
+2026-12-12 11:53:19 | Inserting bill AVG/TPT/001
+2026-12-12 11:53:19 | Bill INSERT completed; committing transaction
+2026-12-12 11:53:19 | TRANSACTION COMMITTED — bill is saved
+2026-12-15 05:57:06 | POST handler reached
+2026-12-15 05:57:06 | CSRF validation passed
+2026-12-15 05:57:06 | Request fields parsed
+2026-12-15 05:57:06 | Before collection-person lookup
+2026-12-15 05:57:06 | After collection-person lookup
+2026-12-15 05:57:06 | Collection person resolved: NO | position=
+2026-12-15 05:57:06 | Starting form validation
+2026-12-15 05:58:24 | POST handler reached
+2026-12-15 05:58:24 | CSRF validation passed
+2026-12-15 05:58:24 | Request fields parsed
+2026-12-15 05:58:24 | Before collection-person lookup
+2026-12-15 05:58:24 | After collection-person lookup
+2026-12-15 05:58:24 | Collection person resolved: YES | position=BM
+2026-12-15 05:58:24 | Starting form validation
+2026-12-15 05:58:46 | POST handler reached
+2026-12-15 05:58:46 | CSRF validation passed
+2026-12-15 05:58:46 | Request fields parsed
+2026-12-15 05:58:46 | Before collection-person lookup
+2026-12-15 05:58:46 | After collection-person lookup
+2026-12-15 05:58:46 | Collection person resolved: YES | position=BM
+2026-12-15 05:58:46 | Starting form validation
+2026-12-15 05:58:46 | Validation passed; beginning payment verification
+2026-12-15 05:58:46 | Payment verification completed; preparing database save
+2026-12-15 05:58:46 | Starting database transaction
+2026-12-15 05:58:46 | Inserting bill AVG/DPM/001
+2026-12-15 05:58:46 | Bill INSERT completed; committing transaction
+2026-12-15 05:58:46 | TRANSACTION COMMITTED — bill is saved
+2026-12-15 06:00:13 | POST handler reached
+2026-12-15 06:00:13 | CSRF validation passed
+2026-12-15 06:00:13 | Request fields parsed
+2026-12-15 06:00:13 | Before collection-person lookup
+2026-12-15 06:00:13 | After collection-person lookup
+2026-12-15 06:00:13 | Collection person resolved: YES | position=BM
+2026-12-15 06:00:13 | Starting form validation
+2026-12-15 06:00:13 | Validation passed; beginning payment verification
+2026-12-15 06:00:13 | Payment verification completed; preparing database save
+2026-12-15 06:00:13 | Starting database transaction
+2026-12-15 06:00:13 | Inserting bill AVG/DPM/001
+2026-12-15 06:00:13 | Bill INSERT completed; committing transaction
+2026-12-15 06:00:13 | TRANSACTION COMMITTED — bill is saved

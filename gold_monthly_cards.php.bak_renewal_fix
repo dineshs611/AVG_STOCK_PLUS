@@ -1,0 +1,137 @@
+<?php
+require_once __DIR__ . '/config.php';
+require_once __DIR__ . '/gold_monthly_helpers.php';
+login_required();
+header('Content-Type: application/json; charset=utf-8');
+
+try {
+    ensure_gold_monthly_table($pdo);
+    ensure_gold_month_count_column($pdo);
+    ensure_gold_card_schema($pdo);
+
+    $customerId = (int)($_GET['customer_id'] ?? 0);
+    $branchId   = (int)($_GET['branch_id'] ?? 0);
+    if (!is_main_admin()) {
+        $branchId = (int)($_SESSION['branch_id'] ?? 0);
+    }
+
+    if ($customerId < 1 || $branchId < 1) {
+        echo json_encode(['ok'=>true,'cards'=>[],'next_card_number'=>'']);
+        exit;
+    }
+
+    // Load ALL cards belonging to this customer. A customer may have more
+    // than one Gold Monthly Card, and the card must be selectable by card
+    // number during Renewal. Do not make the selected screen branch hide a
+    // valid card that belongs to the same customer.
+    $cards = [];
+    try {
+        $q = $pdo->prepare("SELECT g.id,g.card_number,g.customer_id,g.branch_id,g.scheme_id,
+                                   g.monthly_amount,g.status,g.created_at,
+                                   COALESCE(b.branch_name,'') AS branch_name,
+                                   COALESCE(b.branch_code,'') AS branch_code
+                            FROM gold_monthly_cards g
+                            LEFT JOIN branches b ON b.id=g.branch_id
+                            WHERE g.customer_id=?
+                            ORDER BY g.id ASC");
+        $q->execute([$customerId]);
+        $cards = $q->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $cardQueryError) {
+        $cards = [];
+    }
+
+    // Recover cards from older Gold Monthly payments. Older versions may have
+    // saved the payment but not gold_card_id/card records. Build one card per
+    // customer + branch + monthly amount, then link those historical payments.
+    try {
+        $q = $pdo->prepare("SELECT p.id,p.customer_id,p.branch_id,p.scheme_id,
+                                   COALESCE(p.gold_monthly_installment,0) AS monthly_amount,
+                                   COALESCE(p.total_bill_amount,p.amount) AS total_amount,
+                                   COALESCE(p.gold_month_count,1) AS month_count,
+                                   COALESCE(p.bill_date,DATE(p.paid_at),CURRENT_DATE) AS bill_date
+                            FROM payments p
+                            INNER JOIN schemes s ON s.id=p.scheme_id
+                            WHERE p.customer_id=?
+                              AND LOWER(TRIM(COALESCE(s.scheme_name,''))) LIKE '%monthly gold card%'
+                            ORDER BY p.id ASC");
+        $q->execute([$customerId]);
+        $legacy = $q->fetchAll(PDO::FETCH_ASSOC);
+
+        foreach ($legacy as $row) {
+            $legacyBranch = (int)($row['branch_id'] ?? 0);
+            if ($legacyBranch < 1) continue;
+
+            $monthly = (float)$row['monthly_amount'];
+            if (!valid_gold_monthly_installment($monthly)) {
+                $count = max(1, min(11, (int)$row['month_count']));
+                $monthly = round((float)$row['total_amount'] / $count, 2);
+            }
+            if (!valid_gold_monthly_installment($monthly)) $monthly = 5000.00;
+
+            $existingCardId = 0;
+            try {
+                $cq = $pdo->prepare("SELECT id FROM gold_monthly_cards
+                                     WHERE customer_id=? AND branch_id=?
+                                       AND ABS(monthly_amount-?) < 0.01
+                                     ORDER BY id ASC LIMIT 1");
+                $cq->execute([$customerId,$legacyBranch,$monthly]);
+                $existingCardId = (int)($cq->fetchColumn() ?: 0);
+            } catch (Throwable $ignored) {}
+
+            if ($existingCardId < 1) {
+                $existingCardId = gold_get_or_create_card(
+                    $pdo,
+                    $customerId,
+                    $legacyBranch,
+                    (int)$row['scheme_id'],
+                    $monthly,
+                    null,
+                    (string)$row['bill_date']
+                );
+            }
+
+            $u = $pdo->prepare("UPDATE payments SET gold_card_id=?
+                                WHERE id=? AND (gold_card_id IS NULL OR gold_card_id=0)");
+            $u->execute([$existingCardId,(int)$row['id']]);
+        }
+    } catch (Throwable $repairError) {
+        // Keep the endpoint usable; the dedicated-card query below can still
+        // return cards even when one legacy row is malformed.
+    }
+
+    // Re-read after recovery so newly created/recovered cards are immediately
+    // visible in the Renewal dropdown.
+    try {
+        $q = $pdo->prepare("SELECT g.id,g.card_number,g.customer_id,g.branch_id,g.scheme_id,
+                                   g.monthly_amount,g.status,g.created_at,
+                                   COALESCE(b.branch_name,'') AS branch_name,
+                                   COALESCE(b.branch_code,'') AS branch_code
+                            FROM gold_monthly_cards g
+                            LEFT JOIN branches b ON b.id=g.branch_id
+                            WHERE g.customer_id=?
+                            ORDER BY g.id ASC");
+        $q->execute([$customerId]);
+        $cards = $q->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Throwable $ignored) {}
+
+    // Calculate the first available branch-specific number without reserving it.
+    // Deleted cards can therefore be reused instead of permanently consuming numbers.
+    $nextCardNumber = '';
+    try {
+        $nextCardNumber = gold_next_card_number($pdo,$branchId);
+    } catch (Throwable $ignored) {}
+
+    echo json_encode([
+        'ok'=>true,
+        'cards'=>$cards,
+        'next_card_number'=>$nextCardNumber
+    ], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode([
+        'ok'=>false,
+        'error'=>'Unable to load Gold Cards: '.$e->getMessage(),
+        'cards'=>[],
+        'next_card_number'=>''
+    ], JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES);
+}

@@ -1,0 +1,232 @@
+<?php
+/*
+ * Agilavetri Billing database configuration.
+ * Enter the exact credentials from Hostinger hPanel > Databases.
+ * Prefer environment variables where available; never publish this file.
+ */
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    session_start();
+}
+
+// OCR.space API key used by the existing UPI/Bank proof OCR validation.
+// Keep OCR validation enabled: configure the key locally using the environment variable below.
+// If the key is empty or OCR is unavailable, proof validation continues to fail safely.
+if (!defined('OCR_SPACE_API_KEY')) {
+    define('OCR_SPACE_API_KEY', (string)(getenv('OCR_SPACE_API_KEY') ?: ''));
+}
+
+// Firebase Web Push VAPID key is optional. Always define the constant so the header
+// can render safely even when push notifications have not been configured.
+if (!defined('AGILAVETRI_FIREBASE_VAPID_KEY')) {
+    define('AGILAVETRI_FIREBASE_VAPID_KEY', (string)(getenv('AGILAVETRI_FIREBASE_VAPID_KEY') ?: ''));
+}
+
+// XAMPP localhost defaults. If your phpMyAdmin database has another name,
+// change AGILAVETRI_DB_NAME below or set the environment variable.
+$dbHost = getenv('AGILAVETRI_DB_HOST') ?: '127.0.0.1';
+$dbName = getenv('AGILAVETRI_DB_NAME') ?: 'collection';
+$dbUser = getenv('AGILAVETRI_DB_USER') ?: 'root';
+$dbPass = getenv('AGILAVETRI_DB_PASS') !== false ? getenv('AGILAVETRI_DB_PASS') : '';
+
+try {
+    $dsn = 'mysql:host=' . $dbHost . ';dbname=' . $dbName . ';charset=utf8mb4';
+    $pdo = new PDO($dsn, $dbUser, $dbPass, [
+        PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+        PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+        PDO::ATTR_EMULATE_PREPARES   => false,
+        PDO::ATTR_TIMEOUT            => 5,
+    ]);
+} catch (PDOException $e) {
+    error_log('[Agilavetri Billing] Database connection failed: ' . $e->getMessage());
+    http_response_code(500);
+    exit('Database connection failed. Start MySQL in XAMPP and verify the database name, username, and password in collection/config.php.');
+}
+
+// Safe schema self-check for the selectable Bill Date feature.
+// Older databases may not yet contain payments.bill_date; add it automatically
+// and backfill existing payments from paid_at. This does not alter OCR validation.
+try {
+    $billDateCol = $pdo->query("SHOW COLUMNS FROM payments LIKE 'bill_date'")->fetch(PDO::FETCH_ASSOC);
+    if (!$billDateCol) {
+        $pdo->exec("ALTER TABLE payments ADD COLUMN bill_date DATE NULL AFTER paid_at");
+        $pdo->exec("UPDATE payments SET bill_date = DATE(paid_at) WHERE bill_date IS NULL");
+    }
+} catch (Throwable $e) {
+    // Keep the original error handling for databases where migrations are not permitted.
+    // The explicit BILL_DATE_MIGRATION.sql file is also included in this package.
+}
+
+if (!function_exists('e')) {
+function e($v) {
+    return htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8');
+}
+}
+if (!function_exists('login_required')) {
+function login_required() {
+    if (empty($_SESSION['uid'])) {
+        header('Location: login.php');
+        exit;
+    }
+}
+}
+if (!function_exists('admin_required')) {
+function admin_required() {
+    login_required();
+    if (!in_array(($_SESSION['role'] ?? ''), ['main_admin', 'admin'], true)) {
+        http_response_code(403);
+        exit('Main Admin access required.');
+    }
+}
+}
+if (!function_exists('csrf')) {
+function csrf() {
+    if (empty($_SESSION['csrf'])) {
+        $_SESSION['csrf'] = bin2hex(random_bytes(32));
+    }
+    return $_SESSION['csrf'];
+}
+}
+if (!function_exists('check_csrf')) {
+function check_csrf() {
+    if (!hash_equals($_SESSION['csrf'] ?? '', $_POST['csrf'] ?? '')) {
+        http_response_code(400);
+        exit('Invalid form token.');
+    }
+}
+}
+if (!function_exists('money')) {
+function money($n) {
+    return '₹' . number_format((float)$n, 2);
+}
+}
+if (!function_exists('customer_display_code')) {
+function customer_display_code($id) {
+    return 'AVG' . str_pad((string)(78600000 + (int)$id), 8, '0', STR_PAD_LEFT);
+}
+}
+if (!function_exists('current_user_role')) {
+function current_user_role() {
+    global $pdo;
+    $role = strtolower(trim((string)($_SESSION['role'] ?? 'staff')));
+    if (!empty($_SESSION['uid']) && isset($pdo)) {
+        try {
+            $stmt = $pdo->prepare('SELECT role FROM users WHERE id=? LIMIT 1');
+            $stmt->execute([(int)$_SESSION['uid']]);
+            $dbRole = $stmt->fetchColumn();
+            if ($dbRole !== false && $dbRole !== null && $dbRole !== '') {
+                $role = strtolower(trim((string)$dbRole));
+                $_SESSION['role'] = $role;
+            }
+        } catch (Throwable $ignored) {
+            // Fall back to the role stored in the active session.
+        }
+    }
+    return $role;
+}
+}
+if (!function_exists('is_main_admin')) {
+function is_main_admin() {
+    $role = current_user_role();
+    $normalizedRole = preg_replace('/[^a-z]/', '', $role);
+    return in_array($normalizedRole, ['mainadmin', 'admin'], true);
+}
+}
+
+
+if (!function_exists('is_director')) {
+function is_director() {
+    return current_user_role() === 'director';
+}
+}
+if (!function_exists('director_assigned_branch_ids')) {
+function director_assigned_branch_ids($userId = null) {
+    global $pdo;
+    $userId = $userId === null ? (int)($_SESSION['uid'] ?? 0) : (int)$userId;
+    if (!$userId || !isset($pdo)) return [];
+    try {
+        // Keep the helper safe on older databases where Director Setup has not
+        // yet created the assignment table.
+        $q = $pdo->prepare('SELECT branch_id FROM director_branch_assignments WHERE user_id=? ORDER BY branch_id');
+        $q->execute([$userId]);
+        return array_values(array_unique(array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN))));
+    } catch (Throwable $e) {
+        return [];
+    }
+}
+}
+if (!function_exists('is_branch_head')) {
+function is_branch_head() { return current_user_role() === 'branch_head'; }
+}
+if (!function_exists('assigned_branch_ids')) {
+function assigned_branch_ids($userId = null) {
+    global $pdo;
+    $userId = $userId === null ? (int)($_SESSION['uid'] ?? 0) : (int)$userId;
+    if (!$userId || !isset($pdo)) return [];
+    try {
+        $q = $pdo->prepare('SELECT branch_id FROM branch_head_assignments WHERE user_id=? ORDER BY branch_id');
+        $q->execute([$userId]);
+        return array_values(array_unique(array_map('intval', $q->fetchAll(PDO::FETCH_COLUMN))));
+    } catch (Throwable $e) { return []; }
+}
+}
+if (!function_exists('branch_head_can_access')) {
+function branch_head_can_access($branchId) { return is_main_admin() || (is_branch_head() && in_array((int)$branchId, assigned_branch_ids(), true)); }
+}
+
+if (!function_exists('is_warehouse_stock_user')) {
+function is_warehouse_stock_user() {
+    global $pdo;
+    $role = current_user_role();
+    if ($role === 'warehouse_stock') return true;
+    // Also recognize an existing account whose Position was set to
+    // "Warehouse Stock" before the dedicated role was assigned.
+    if (!empty($_SESSION['uid']) && isset($pdo)) {
+        try {
+            $q = $pdo->prepare('SELECT position FROM users WHERE id=? LIMIT 1');
+            $q->execute([(int)$_SESSION['uid']]);
+            $position = strtolower(trim((string)$q->fetchColumn()));
+            if ($position === 'warehouse stock' || $position === 'warehouse_stock' || $position === 'warehouse-stock') {
+                return true;
+            }
+        } catch (Throwable $ignored) {
+            // Fall back to the role check above.
+        }
+    }
+    return false;
+}
+}
+
+// Keep the existing users table compatible with the new Warehouse Stock role.
+// If role is an ENUM, add the new value without changing any existing roles.
+try {
+    $roleInfo = $pdo->query("SHOW COLUMNS FROM users LIKE 'role'")->fetch(PDO::FETCH_ASSOC);
+    if ($roleInfo && stripos((string)$roleInfo['Type'], 'enum(') === 0 && strpos((string)$roleInfo['Type'], "'warehouse_stock'") === false) {
+        preg_match_all("/'((?:\\'|[^'])*)'/", (string)$roleInfo['Type'], $matches);
+        $values = array_map(fn($v) => str_replace("\\'", "'", $v), $matches[1] ?? []);
+        $values[] = 'warehouse_stock';
+        $values = array_values(array_unique($values));
+        $enum = implode(',', array_map(fn($v) => $pdo->quote($v), $values));
+        $pdo->exec("ALTER TABLE users MODIFY role ENUM($enum) NOT NULL DEFAULT 'staff'");
+    }
+} catch (Throwable $e) {
+    // A separate WAREHOUSE_STOCK_USER_SETUP.sql migration is included as a fallback.
+}
+
+if (!function_exists('current_branch_id')) {
+function current_branch_id() {
+    return isset($_SESSION['branch_id']) && $_SESSION['branch_id'] !== ''
+        ? (int)$_SESSION['branch_id'] : 0;
+}
+}
+
+// Warehouse Stock users are intentionally restricted to the warehouse stock and
+// stock-transfer pages. This also protects direct URL access, not only the sidebar.
+if (!empty($_SESSION['uid']) && function_exists('is_warehouse_stock_user') && is_warehouse_stock_user()) {
+    $warehouseAllowedPages = ['product_stock.php', 'product_transfers.php', 'logout.php', 'change_password.php', 'login.php'];
+    $currentPage = basename((string)($_SERVER['PHP_SELF'] ?? ''));
+    if (!in_array($currentPage, $warehouseAllowedPages, true)) {
+        header('Location: product_stock.php');
+        exit;
+    }
+}
+?>
